@@ -1101,8 +1101,6 @@ draw_editor_immediate_from_layout :: proc(
     mouse_position := rl.GetMousePosition()
     mouse_down := rl.IsMouseButtonDown(.LEFT)
 
-    rl.BeginDrawing()
-
     rl.ClearBackground(auto_cast params.editor_ui.theme.background_color)
     clay.SetMeasureTextFunction(measure_text, nil)
     clay.SetCurrentContext(params.editor_ui.editor_context)
@@ -1113,8 +1111,6 @@ draw_editor_immediate_from_layout :: proc(
     layout := params.layout_fn(params.editor_ui, params.appdata, params.dt)
     
     clay_raylib_render(params.editor_ui, layout, context.allocator, context.temp_allocator, params.game_render_fn, params.appdata, params.dt)
-
-    rl.EndDrawing()
 }
 
 should_close_app :: proc(data: ^RaylibEditorRendererData, editor_ui: ^editorui.EditorUI) -> bool {

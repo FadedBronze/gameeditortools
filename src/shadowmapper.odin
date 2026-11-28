@@ -6,59 +6,24 @@ import "core:sort"
 import "core:math"
 import rl "vendor:raylib"
 import rlgl "vendor:raylib/rlgl"
+import "core:mem"
 
-//// finds the point where a ray exits AABB
-//ray_exit_aabb :: proc(position: la.Vector2f64, direction: la.Vector2f64, cage: ut.Bounds(f64)) -> (bool, la.Vector2f64) {
-//    if ok, intersection := ut.ray_intersect_line_segment(
-//        position, 
-//        direction, 
-//        la.Vector2f64{cage.x, cage.y}, 
-//        la.Vector2f64{cage.x+cage.width, cage.y}
-//    ); ok {
-//        return true, intersection
-//    }
-//    if ok, intersection := ut.ray_intersect_line_segment(
-//        position, 
-//        direction, 
-//        la.Vector2f64{cage.x+cage.width, cage.y}, 
-//        la.Vector2f64{cage.x+cage.width, cage.height+cage.y}
-//    ); ok {
-//        return true, intersection
-//    }
-//    if ok, intersection := ut.ray_intersect_line_segment(
-//        position, 
-//        direction, 
-//        la.Vector2f64{cage.x+cage.width, cage.y+cage.height}, 
-//        la.Vector2f64{cage.x, cage.y+cage.height}
-//    ); ok {
-//        return true, intersection
-//    }
-//    if ok, intersection := ut.ray_intersect_line_segment(
-//        position, 
-//        direction, 
-//        la.Vector2f64{cage.x, cage.y+cage.height}, 
-//        la.Vector2f64{cage.x, cage.y}
-//    ); ok {
-//        return true, intersection
-//    }
-//    //assert(false, "we should be intersecting one of them maybe exact corner case?")
-//    return false, la.Vector2f64{0, 0}
-//}
-
-import "core:fmt"
-
-//closest_collision_point :: proc(rp: la.Vector2f64, rd: la.Vector2f64, world_hitboxes: []ut.Bounds(f64)) -> la.Vector2f64 {
-//    //for hitbox in world_hitboxes {
-//    //}
-//}
-
-closest_intersection :: proc(rp: la.Vector2f64, rd: la.Vector2f64, world_hitboxes: []ut.Bounds(f64), worldspace_bounds: ut.Bounds(f64)) -> la.Vector2f64 {
+closest_intersection :: proc(rp: la.Vector2f64, rd: la.Vector2f64, world_hitboxes: []ut.Bounds(f64), entities: []Entity, worldspace_bounds: ut.Bounds(f64)) -> la.Vector2f64 {
     closest := la.Vector2f64{-100000000, 100000000}
 
-    for i in 0..<len(world_hitboxes)+1 {
-        bound := worldspace_bounds
-        if i != len(world_hitboxes) {
+    for i in 0..<len(world_hitboxes)+len(entities)+1 {
+        bound: ut.Bounds(f64)
+        if i < len(world_hitboxes) {
             bound = world_hitboxes[i]
+        } else if i < len(world_hitboxes)+len(entities) {
+            i := i - len(world_hitboxes)
+            if .Something in entities[i].flags && .LightBlocker in entities[i].flags {
+                bound = ut.apply_matrix_to_bounds(ut.create_matrix_from_transform(entities[i].transform), entities[i].hitbox) 
+            } else {
+                continue
+            }
+        } else if i == len(world_hitboxes)+len(entities) {
+            bound = worldspace_bounds
         }
         if count, intersections := ut.ray_intersect_bounds(rp, rd, bound); count != 0 {
             for intersection in intersections[0:count] {
@@ -73,38 +38,47 @@ closest_intersection :: proc(rp: la.Vector2f64, rd: la.Vector2f64, world_hitboxe
     return closest
 }
 
-create_shadow_map :: proc(light_sources: []la.Vector2f64, world_hitboxes: []ut.Bounds(f64), viewport: WorldViewport2D) {
+create_shadow_map :: proc(entities: []Entity, world_hitboxes: []ut.Bounds(f64), light_bounds: ut.Bounds(f64), viewport: WorldViewport2D, frame_allocator: mem.Allocator) {
     mat := get_viewport_matrix_without_offset(viewport)
     inv_mat := la.inverse(mat)
-    bounds_without_offset: ut.Bounds(f64) = {
-        x = 0,
-        y = 0,
-        width = viewport.screen_rect.width,
-        height = viewport.screen_rect.height,
-    }
-    worldspace_bounds := ut.apply_matrix_to_bounds(inv_mat, bounds_without_offset)
 
-    angles := make([dynamic]f64)
+    angles := make([dynamic]f64, allocator = frame_allocator)
     
     granularity := 2*math.PI/2048
 
-    for light_source in light_sources {
-        for bound in world_hitboxes {
-            for corner in ut.get_aabb_corners(bound) {
+    for entity, i in entities {
+        if .Something in entity.flags && .LightSource in entity.flags {
+            light_source := entity.transform.offset
+            
+            for entity_blocker, j in entities {
+                if i == j || .Something not_in entity_blocker.flags || .LightBlocker not_in entity_blocker.flags {
+                    continue
+                }
+
+                hitbox := ut.apply_matrix_to_bounds(ut.create_matrix_from_transform(entity_blocker.transform), entity_blocker.hitbox)
+
+                for corner in ut.get_aabb_corners(hitbox) {
+                    c := corner - light_source
+                    append(&angles, math.atan2(c.y, c.x)+granularity/2)
+                    append(&angles, math.atan2(c.y, c.x)-granularity/2)
+                }
+            }
+            for bound in world_hitboxes {
+                for corner in ut.get_aabb_corners(bound) {
+                    c := corner - light_source
+                    append(&angles, math.atan2(c.y, c.x)+granularity/2)
+                    append(&angles, math.atan2(c.y, c.x)-granularity/2)
+                }
+            }
+            for corner in ut.get_aabb_corners(light_bounds) {
                 c := corner - light_source
                 append(&angles, math.atan2(c.y, c.x)+granularity/2)
                 append(&angles, math.atan2(c.y, c.x)-granularity/2)
             }
         }
-        for corner in ut.get_aabb_corners(worldspace_bounds) {
-            c := corner - light_source
-            append(&angles, math.atan2(c.y, c.x)+granularity/2)
-            append(&angles, math.atan2(c.y, c.x)-granularity/2)
-        }
     }
 
     sort.quick_sort(angles[:])
-    fmt.println(len(angles))
 
     // create a shadow map
 
@@ -113,28 +87,32 @@ create_shadow_map :: proc(light_sources: []la.Vector2f64, world_hitboxes: []ut.B
     rl.BeginBlendMode(.CUSTOM)
     rlgl.SetBlendFactors(rlgl.ONE, rlgl.ZERO, rlgl.FUNC_ADD);
 
-    for light_source in light_sources {
-        prev := la.Vector2f64{0, 0}
-        first := true
-        first_closest := la.Vector2f64{0, 0}
+    for entity in entities {
+        if .Something in entity.flags && .LightSource in entity.flags {
+            light_source := entity.transform.offset
 
-        for angle in angles {
-            if !first {
-                rd := la.Vector2f64{math.cos(angle), math.sin(angle)}
+            prev := la.Vector2f64{0, 0}
+            first := true
+            first_closest := la.Vector2f64{0, 0}
 
-                closest := closest_intersection(light_source, rd, world_hitboxes, worldspace_bounds)
+            for angle in angles {
+                if !first {
+                    rd := la.Vector2f64{math.cos(angle), math.sin(angle)}
 
-                cu := ut.apply_matrix_to_point(mat, closest)
-                ls := ut.apply_matrix_to_point(mat, light_source)
-                pr := ut.apply_matrix_to_point(mat, prev)
-                rl.DrawTriangle(auto_cast ls, auto_cast pr, auto_cast cu, rl.BLANK)
+                    closest := closest_intersection(light_source, rd, world_hitboxes, entities, light_bounds)
 
-                prev = closest
-            } else {
-                angle := angles[len(angles)-1]
-                rd := la.Vector2f64{math.cos(angle), math.sin(angle)}
-                prev = closest_intersection(light_source, rd, world_hitboxes, worldspace_bounds)
-                first = false
+                    cu := ut.apply_matrix_to_point(mat, closest)
+                    ls := ut.apply_matrix_to_point(mat, light_source)
+                    pr := ut.apply_matrix_to_point(mat, prev)
+                    rl.DrawTriangle(auto_cast ls, auto_cast pr, auto_cast cu, rl.BLANK)
+
+                    prev = closest
+                } else {
+                    angle := angles[len(angles)-1]
+                    rd := la.Vector2f64{math.cos(angle), math.sin(angle)}
+                    prev = closest_intersection(light_source, rd, world_hitboxes, entities, light_bounds)
+                    first = false
+                }
             }
         }
     }

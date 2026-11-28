@@ -27,6 +27,8 @@ Entity :: struct {
         PlayerControl, 
         CameraFollow,
         CameraRoom,
+        LightSource,
+        LightBlocker,
     }] "dropdown",
     grid_area: ut.Bounds(i32) "group",
     velocity: la.Vector2f64 "text",
@@ -914,7 +916,9 @@ update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D) {
             viewport.shadow_map_texture = rl.LoadRenderTexture(auto_cast viewport.screen_rect.width, auto_cast viewport.screen_rect.height)
         }
 
-        create_shadow_map({appdata.entities[player].transform.offset}, appdata.computed_simplified_collision_hitboxes, viewport^)
+        create_shadow_map(appdata.entities[0:appdata.entities_count], appdata.computed_simplified_collision_hitboxes, ut.Bounds(f64) {
+            -150, -150, 300, 300
+        }, viewport^, appdata.frame_mem_alloc)
     }
 }
 

@@ -50,7 +50,7 @@ super_panel :: proc(
             loaded: ^InputReplayFile "group",
         }
 
-        if len(appdata.replay_info.files_associated_with_level) > 0 {
+        //if len(appdata.replay_info.files_associated_with_level) > 0 {
             //fmt.println(appdata.replay_info.files_associated_with_level, appdata.replay_info.selected_file)
 
             view_data: ReplayInfoUI = {
@@ -64,7 +64,7 @@ super_panel :: proc(
             }
 
             editorui.render_structure_panel(editor_ui, label, &view_data, label)
-        }
+        //}
     }
 
     if .WorldViewports in appdata.editor_settings.open_views && view_placements[.WorldViewports] == placement {
