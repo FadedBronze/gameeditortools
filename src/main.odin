@@ -36,7 +36,7 @@ super_panel :: proc(
     }
 
     if .LevelData in appdata.editor_settings.open_views && view_placements[.LevelData] == placement {
-        editorui.render_structure_panel(editor_ui, "Level Data", &appdata.level_data, "Level Data")
+        editorui.render_structure_panel(editor_ui, "Level Data", &appdata.level, "Level Data")
     }
     
     if .Replays in appdata.editor_settings.open_views && view_placements[.Replays] == placement {
@@ -276,7 +276,6 @@ app_main :: proc() {
     //rl.SetWindowState({.FULLSCREEN_MODE})
 
     appdata: AppData
-    appdata.level = &appdata.level_data.data
     init_app(&appdata, context.allocator)     
 
     irenderer := rn.get_interface()
@@ -285,6 +284,8 @@ app_main :: proc() {
     for !irenderer.should_close(irenderer.implementation_data, &appdata.editor_ui) {  
         dt := rl.GetFrameTime()
 
+        rl.BeginDrawing()
+
         irenderer.draw_editor(irenderer.implementation_data, editorui.DrawEditorParams{
             editor_ui = &appdata.editor_ui,
             layout_fn = create_layout, 
@@ -292,6 +293,8 @@ app_main :: proc() {
             appdata = &appdata, 
             dt = dt
         })
+
+        rl.EndDrawing()
 
         for &viewport in &appdata.viewports {
             render_outside_clipping_rect(&appdata, &viewport)

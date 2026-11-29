@@ -8,6 +8,7 @@ import "core:encoding/cbor"
 import "core:encoding/json"
 import "core:time"
 import ut "project:utils"
+import la "core:math/linalg"
 
 REPLAY_DIRECTORY :: "replays"
 LEVEL_DIRECTORY :: "leveldata"
@@ -61,21 +62,19 @@ load_level_data_from_disk :: proc(
         fmt.println("failed to load level", level_path, "from disk")
         return false
     }
-    level: VersionedFile(LevelFile)
-    err_marshall := cbor.unmarshal_from_bytes(data, &level, allocator=init_allocator)
+
+    err_marshall := cbor.unmarshal_from_bytes(data, &appdata.level, allocator=init_allocator)
     if err_marshall != nil {
         fmt.println("failed to unmarshal data", err_marshall)
         return false
     }
 
     appdata.entities = make([]Entity, MAX_ENTITIES, allocator=init_allocator)
-    appdata.entities_count = u32(len(level.data.base_entities))
-    copy(appdata.entities, level.data.base_entities)
+    appdata.entities_count = u32(len(appdata.base_entities))
+    copy(appdata.entities, appdata.base_entities)
 
     //assert(level.data.name == level_path)
-    fmt.println(level.data.level_path)
-
-    appdata.level_data = level
+    fmt.println(appdata.level_path)
 
     if len(appdata.grid.tiles) == 0 {
         resize_grid(&appdata.grid, ut.Bounds(i32) {
@@ -95,10 +94,6 @@ load_level_data_from_disk :: proc(
     }
 
     appdata.new_bounds = appdata.grid.bounds
-
-    if appdata.level_data.version != LEVEL_REPLAY_FILE_VERSION {
-        fmt.println("WARNING: level data version mismatch")
-    }
 
     appdata.computed_simplified_collision_hitboxes = greedy_mesh_grid_into_worldspace_aabb_bounds_list(
         appdata.grid, 
@@ -190,10 +185,39 @@ load_config_file_from_disk :: proc(b: ^$T, filename: string, frame_allocator: me
     return true
 }
 
+// migration code
+//migrate :: proc(level_data: LevelFile, frame_allocator: mem.Allocator) -> LevelFile2 {
+//    new_entities := make([]Entity2, len(level_data.base_entities))
+//    for entity, i in level_data.base_entities {
+//        new_entities[i] = Entity2 {
+//            flags = transmute(bit_set[EntityFlags])u16(transmute(u8)entity.flags),
+//            mass = entity.mass,
+//            physics_surface = entity.physics_surface,
+//            sprite = entity.sprite,
+//            grid_area = entity.grid_area,
+//            hitbox = entity.hitbox,
+//            transform = entity.transform,
+//            velocity = entity.velocity,
+//        }
+//    }
+//    return LevelFile2{
+//        base_entities = new_entities,
+//        grid = level_data.grid,
+//        grid_physics = level_data.grid_physics,
+//        level_path = level_data.level_path,
+//        level_version = level_data.level_version,
+//        linegrid = level_data.linegrid,
+//        random_seed = level_data.random_seed,
+//    }
+//}
+
 save_level_data_to_disk :: proc(appdata: ^AppData, level_path: string, frame_allocator: mem.Allocator) -> bool {
-    level: VersionedFile(LevelFile) = appdata.level_data
-    level.data.base_entities = appdata.entities[0:appdata.entities_count]
-    level.data.level_path = level_path
+    level: LevelFile = appdata.level
+    level.base_entities = appdata.entities[0:appdata.entities_count]
+    level.level_path = level_path
+
+    //level2: LevelFile2 = migrate(level, frame_allocator)
+
     data, err_marshall := cbor.marshal_into_bytes(level, allocator=frame_allocator, temp_allocator=frame_allocator)
     if err_marshall != nil {
         fmt.println("failed to marshal data", err_marshall)

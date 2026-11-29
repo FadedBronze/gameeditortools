@@ -19,17 +19,20 @@ Direction :: enum u8 {
     Right,
 }
 
+EntityFlags :: enum {
+    Something, 
+    Physics, 
+    DrawHitbox, 
+    PlayerControl, 
+    CameraFollow,
+    CameraRoom,
+    LightSource,
+    LightBlocker,
+    PlayerDroneControl,
+}
+
 Entity :: struct {
-    flags: bit_set[enum {
-        Something, 
-        Physics, 
-        DrawHitbox, 
-        PlayerControl, 
-        CameraFollow,
-        CameraRoom,
-        LightSource,
-        LightBlocker,
-    }] "dropdown",
+    flags: bit_set[EntityFlags] "dropdown",
     grid_area: ut.Bounds(i32) "group",
     velocity: la.Vector2f64 "text",
     physics_surface: PhysicsSurface "group",
@@ -37,6 +40,8 @@ Entity :: struct {
     transform: ut.Transform(f64) "group",
     sprite: FirstGameSheetId "dropdown",
     mass: f64 "text",
+    // 1.0 is no gravity
+    gravity_reduction: f64 "text",
 }
 
 Environment :: struct {
@@ -124,14 +129,6 @@ Drag :: union {
     ViewportDrag,
 }
 
-Signals :: enum {
-    Wait,
-    GoUp,
-    GoDown,
-    GoLeft,
-    GoRight,
-}
-
 GameActionTrigger :: enum { Pressed, Held, Released }
 
 GameAction :: struct {
@@ -141,10 +138,11 @@ GameAction :: struct {
 
 // Things bound to keys in game 
 GameActionNames :: enum {
-    GoLeft,
-    GoRight,
-    Jump,
-    RushDown,
+    Left,
+    Right,
+    Up,
+    Down,
+    DroneToggle,
 }
 
 Actions :: enum {
@@ -173,6 +171,9 @@ ViewportData :: struct {
 AppData :: struct {
     input_actions_buffer: []GameAction,
     input_actions_this_frame: []GameAction,
+
+    // this has to be added to to input system soon though
+    world_mouse_position: la.Vector2f64,
 
     pref_stats: struct {
         fps: f32 "readonly text",
@@ -216,12 +217,9 @@ AppData :: struct {
     init_allocator: mem.Arena,
     init_mem_alloc: mem.Allocator,
 
-    // loaded data
-    level_data: VersionedFile(LevelFile),
-
     // references to loaded data
     editor_settings: EditorSettings,
-    using level: ^LevelFile,
+    using level: LevelFile,
     using viewport_data: ViewportData,
 
     // assets
@@ -308,10 +306,11 @@ update_input_actions :: proc(appdata: ^AppData) {
     input_actions_count := 0
 
     action_binding := [GameActionNames]rl.KeyboardKey {
-         .GoRight = .D,
-         .GoLeft = .A,
-         .Jump = .W,
-         .RushDown = .S,
+         .Right = .D,
+         .Left = .A,
+         .Up = .W,
+         .Down = .S,
+         .DroneToggle = .SPACE,
     }
 
     for binding, action in action_binding {
@@ -490,7 +489,7 @@ update :: proc(appdata: ^AppData, delta: f32) {
         if .Physics in entity.flags {
             grid_mat := ut.create_matrix_from_transform(appdata.linegrid.transform)
 
-            entity.velocity += grid_to_world_position({0.0, 9.81}, appdata.linegrid) * f64(appdata.delta_time)
+            entity.velocity += grid_to_world_position({0.0, 9.81} * (1 - entity.gravity_reduction), appdata.linegrid) * f64(appdata.delta_time)
             
             box := ut.apply_matrix_to_bounds(ut.create_matrix_from_transform(entity.transform), entity.hitbox)
 
@@ -553,25 +552,38 @@ update :: proc(appdata: ^AppData, delta: f32) {
             }
             
             if .PlayerControl in entity.flags {
-                if held_action(appdata, .GoRight) {
+                if held_action(appdata, .Right) {
                     if entity.velocity.x < 10 {
                         entity.velocity.x = 10
                     }
                     entity.velocity.x += 5 * dt
                 }
-                if held_action(appdata, .GoLeft) {
+                if held_action(appdata, .Left) {
                     if entity.velocity.x > -10 {
                         entity.velocity.x = -10
                     }
-                    entity.velocity.x += 5 * dt
+                    entity.velocity.x -= 5 * dt
                 }
-                if held_action(appdata, .Jump) {
+                if held_action(appdata, .Up) {
                     entity.velocity.y = -20
                 }
-                if held_action(appdata, .RushDown) {
+                if held_action(appdata, .Down) {
                     entity.velocity.y += 200 * dt
                 }
             }
+
+            //if .PlayerControl in entity.flags {
+            //    delta := (appdata.world_mouse_position-entity.transform.offset)
+
+            //    dir: la.Vector2f64 = la.vector_normalize(delta)
+            //    rotations_per_second: f64 = 1.0/2.0
+
+            //    if held_action(appdata, .Up) {
+            //        entity.velocity += dir * 300 * dt
+            //    } else {
+            //        entity.velocity = 0
+            //    }
+            //}
 
             entity.transform.offset += entity.velocity * dt
         }
@@ -754,6 +766,10 @@ render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.Viewpo
     // render tiles
     mat := ut.create_matrix_from_transform(appdata.linegrid.transform) * get_viewport_matrix(viewport^)
     b := appdata.grid.bounds
+
+    if within {
+        appdata.world_mouse_position = ut.apply_matrix_to_point(la.inverse(mat), auto_cast rl.GetMousePosition())
+    }
 
     for y in b.y..<b.height+b.y {
         for x in b.x..<b.width+b.x {
@@ -1048,11 +1064,6 @@ init_app :: proc(appdata: ^AppData, allocator: mem.Allocator) {
 
 exit_app :: proc(appdata: ^AppData) { 
     if .SaveLevel in appdata.control.on_exit {
-        level_data: VersionedFile(LevelFile) = {
-            data = appdata.level^,
-            version = LEVEL_REPLAY_FILE_VERSION,
-        }
-
         save_level_data_to_disk(appdata, "default", appdata.frame_mem_alloc)
     }    
 
