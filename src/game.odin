@@ -153,6 +153,7 @@ Actions :: enum {
     ResizeWorldBounds,
     DeleteSelectedEntityID,
     OutputMaxrectsTest,
+    OutputPerlinNoiseTest,
 }
 
 OnExitActions :: bit_set[enum {
@@ -603,6 +604,8 @@ update :: proc(appdata: ^AppData, delta: f32) {
         appdata.entities[appdata.editor_settings.selected_entity_id-1].flags -= { .Something }
     case .OutputMaxrectsTest:
         pack_random_sprites_and_output()
+    case .OutputPerlinNoiseTest:
+        output_perlin_bg_test({512, 512})
     }
     
     appdata.control.actions = .DoNothing
@@ -610,7 +613,6 @@ update :: proc(appdata: ^AppData, delta: f32) {
     appdata.viewports[appdata.game_viewport].camera_position = follow_player(&appdata.camera_follow, appdata, appdata.delta_time)
 
     mem.arena_free_all(&appdata.frame_allocator)
-    
     // frame incremented after
     appdata.frame_number += 1
 }
@@ -741,6 +743,10 @@ draw_raycaster_intersection_test :: proc(appdata: ^AppData, index: editorui.View
 
 render_outside_clipping_rect :: proc(appdata: ^AppData, viewport: ^WorldViewport2D) {
     update_shadow_map(appdata, viewport)
+}
+
+render_worldspace_point :: proc(viewport: WorldViewport2D, point: la.Vector2f64, radius: f64, color: ut.Color) {
+    rl.DrawCircleV(auto_cast point, auto_cast radius, auto_cast color)
 }
 
 render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.ViewportIndex) {
