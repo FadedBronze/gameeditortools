@@ -188,9 +188,7 @@ AppData :: struct {
     control: struct {
         actions: Actions "buttonstrip",
         on_exit: OnExitActions "dropdown",
-        load_level: enum {
-            DefaultLevel,
-        } "dropdown",
+        load_level: string "text",
     },
 
     // intermediate state
@@ -235,6 +233,8 @@ AppData :: struct {
 
     // used to reference assets
     selected_path: string,
+
+    perlin_noise: PerlinNoiseWorld,
 }
 
 ReplayFlags :: enum { 
@@ -377,7 +377,7 @@ start_play_replay :: proc(appdata: ^AppData) {
     } else if .Playing in appdata.replay_info.flags {
         fmt.eprintln("already playing")
     } else {
-        load_level_data_from_disk(appdata, "default", appdata.frame_mem_alloc, appdata.init_mem_alloc)
+        load_level_data_from_disk(appdata, appdata.level_path, appdata.frame_mem_alloc, appdata.init_mem_alloc)
 
         appdata.frame_number = 0
         appdata.replay_info.playback_action_index = 0
@@ -394,7 +394,7 @@ start_play_replay :: proc(appdata: ^AppData) {
 
 start_record_replay :: proc(appdata: ^AppData) {
     if .Recording not_in appdata.replay_info.flags {
-        load_level_data_from_disk(appdata, "default", appdata.frame_mem_alloc, appdata.init_mem_alloc)
+        load_level_data_from_disk(appdata, appdata.level_path, appdata.frame_mem_alloc, appdata.init_mem_alloc)
 
         appdata.replay_info.action_frame = make([dynamic]u32)
         appdata.replay_info.actions = make([dynamic]GameAction)
@@ -593,7 +593,7 @@ update :: proc(appdata: ^AppData, delta: f32) {
     switch appdata.control.actions {
     case .DoNothing:
     case .LoadDataFromDisk:
-        load_level_data_from_disk(appdata, "default", appdata.frame_mem_alloc, appdata.init_mem_alloc)
+        load_level_data_from_disk(appdata, appdata.control.load_level, appdata.frame_mem_alloc, appdata.init_mem_alloc)
     case .RecomputeGridHitboxes:
         appdata.computed_simplified_collision_hitboxes = greedy_mesh_grid_into_worldspace_aabb_bounds_list(appdata.grid, appdata.linegrid);
     case .OverwriteSelectedEntity:
@@ -605,7 +605,7 @@ update :: proc(appdata: ^AppData, delta: f32) {
     case .OutputMaxrectsTest:
         pack_random_sprites_and_output()
     case .OutputPerlinNoiseTest:
-        output_perlin_bg_test({512, 512})
+        output_perlin_bg_test({1024, 1024})
     }
     
     appdata.control.actions = .DoNothing
@@ -911,6 +911,8 @@ render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.Viewpo
     if .ShowRaycasterIntersectionTest in viewport.flags {
         draw_raycaster_intersection_test(appdata, id)
     }
+    
+    render_perlin_noise(&appdata.perlin_noise, viewport^)
 
     render_shadow_map(appdata, viewport^)
 }
@@ -1027,9 +1029,6 @@ init_app :: proc(appdata: ^AppData, allocator: mem.Allocator) {
 
     //spawn_land_borders(appdata)
     
-    // hitboxes
-    appdata.control.actions = .LoadDataFromDisk
-
     // ===== editor ui
     load_config_file_from_disk(
         &appdata.editor_ui.theme, 
@@ -1066,11 +1065,22 @@ init_app :: proc(appdata: ^AppData, allocator: mem.Allocator) {
     rn.init_font_table(&rn.font_table, context.allocator)
 
     init_fileviewer_data_with_cwd(&appdata.fileviewer, appdata.init_mem_alloc, appdata.frame_mem_alloc)
+
+    appdata.perlin_noise = PerlinNoiseWorld {
+        frequency = 0.1,
+        seed = 102,
+        threshold = 0.5,
+        origin_offset = {0, 0},
+        shader = rl.LoadShader("shader.vert", "shader.frag"),
+    }
+
+    appdata.control.load_level = "perlin"
+    load_level_data_from_disk(appdata, appdata.control.load_level, appdata.frame_mem_alloc, appdata.init_mem_alloc)
 }
 
 exit_app :: proc(appdata: ^AppData) { 
     if .SaveLevel in appdata.control.on_exit {
-        save_level_data_to_disk(appdata, "default", appdata.frame_mem_alloc)
+        save_level_data_to_disk(appdata, appdata.control.load_level, appdata.frame_mem_alloc)
     }    
 
     if .SaveAllConfigs in appdata.control.on_exit {

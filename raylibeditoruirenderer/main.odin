@@ -7,6 +7,8 @@ import editorui "project:editorui"
 import ut "project:utils"
 import rl "vendor:raylib"
 
+import "project:graphics_raylib"
+
 import "core:mem"
 import "core:strconv"
 import "core:strings"
@@ -695,10 +697,15 @@ render_custom_widget :: proc(
             }
         case ed.TextInputString:
             active := editorui.custom_is_input(editor_ui.active_id, input_index)
-            text_input := editorui.TextInput {} 
+            t := editorui.TextInput {} 
+            text_input := &t
+
+            if active {
+                text_input = &editor_ui.active_data.(editorui.TextInput)
+            }
 
             focus, commit := render_text_input(
-                &text_input,
+                text_input,
                 active,
                 transmute(ut.Bounds(f32))render_command.boundingBox, 
                 "", input_data.text^, 
@@ -711,7 +718,7 @@ render_custom_widget :: proc(
 
             if focus {
                 editor_ui.active_id = editorui.custom_input_id(input_index)
-                editor_ui.active_data = text_input 
+                editor_ui.active_data = text_input^ 
             }
             
             if commit {
@@ -797,13 +804,17 @@ render_text_input :: proc(
         if !ctrl {
             char := u8(rl.GetCharPressed())
 
-            for char != 0 && active_data.buf_len < u8(len(active_data.buf)-1){
+            for char != 0 && active_data.buf_len < u8(len(active_data.buf)-1) {
+
                 active_data.buf[active_data.buf_len-1] = char
+
                 active_data.buf_len += 1
+
                 active_data.buf[active_data.buf_len-1] = '\x00'
 
                 char = u8(rl.GetCharPressed())
             }
+
         }
 
         key := rl.GetKeyPressed()

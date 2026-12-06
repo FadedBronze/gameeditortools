@@ -21,7 +21,7 @@ follow_player :: proc(camera_follow: ^CameraFollow, appdata: ^AppData, dt: f32) 
     }
 
     if following_entity == nil {
-        fmt.eprintln("No entity with camera follow")
+        //fmt.eprintln("No entity with camera follow")
         return camera_follow.prev_pos
     }
     

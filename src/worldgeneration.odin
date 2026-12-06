@@ -1,13 +1,13 @@
 package main
 
 import la "core:math/linalg"
-import "core:mem"
 import "core:math/rand"
-import ut "project:utils"
 import "core:math"
 import "core:hash/xxhash"
 import "core:slice"
 import rl "vendor:raylib"
+import ut "project:utils"
+import "vendor:raylib/rlgl"
 
 // position should be floored to a corner point
 get_position_grad_vector :: proc(seed: u32, position: la.Vector2f64) -> la.Vector2f64 {
@@ -32,6 +32,10 @@ get_position_grad_vector :: proc(seed: u32, position: la.Vector2f64) -> la.Vecto
     angle := rand.float64_uniform(0.0, math.PI*2)
 
     return {math.cos(angle), math.sin(angle)}
+}
+
+ease :: proc(t: f64) -> f64 {
+    return ((6*t - 15)*t + 10)*t*t*t;
 }
 
 sample_perlin_noise :: proc(seed: u32, position: la.Vector2f64) -> f64 {
@@ -60,16 +64,214 @@ sample_perlin_noise :: proc(seed: u32, position: la.Vector2f64) -> f64 {
 
     corner_delta := position - corner
 
+    ex := ease(corner_delta.x)
+    ey := ease(corner_delta.y)
+
     sample := math.lerp(
-        math.lerp(dp_top_left, dp_bottom_left, corner_delta.x), 
-        math.lerp(dp_top_right, dp_bottom_right, corner_delta.x), 
-        corner_delta.y
+        math.lerp(dp_bottom_left, dp_top_left, ey), 
+        math.lerp(dp_bottom_right, dp_top_right, ey), 
+        ex
     )
     
-    return sample
+    return sample/2+0.5
+}
+
+PerlinNoiseWorld :: struct {
+    seed: u32,
+    origin_offset: la.Vector2f64,
+    frequency: f64,
+    // for collisions and rendering
+    threshold: f64,
+    shader: rl.Shader,
+}
+
+perlin_search_axis_collision :: proc(
+    noise: PerlinNoiseWorld, 
+    offset: la.Vector2f64,
+    // make negative if you want collision in top/left direction
+    axis: la.Vector2f64,
+    max: f64,
+    min: f64,
+) -> f64 {
+    // change to some small value maybe
+    if max-min < 1 {
+        return min
+    }
+
+    mid := (max + min)/2
+    highsample := sample_perlin_noise(noise.seed, mid*axis+offset) > noise.threshold
+
+    if highsample {
+        return perlin_search_axis_collision(noise, offset, axis, mid, min)
+    } else {
+        return perlin_search_axis_collision(noise, offset, axis, max, mid)
+    }
+
+    unreachable()
+}
+
+perlin_world_collision_against_bounds :: proc(
+    noise: PerlinNoiseWorld, 
+    bounds: ut.Bounds(f64)
+) -> (collided: bool, normal: la.Vector2f64, depth: f64) {
+    top_left_sample := sample_perlin_noise(noise.seed, {bounds.x, bounds.y}) < noise.threshold
+    top_right_sample := sample_perlin_noise(noise.seed, {bounds.x+bounds.width, bounds.y}) < noise.threshold
+    bottom_left_sample := sample_perlin_noise(noise.seed, {bounds.x, bounds.y+bounds.height}) < noise.threshold
+    bottom_right_sample := sample_perlin_noise(noise.seed, {bounds.x+bounds.width, bounds.y+bounds.height}) < noise.threshold
+
+    collided = false
+
+    if top_left_sample || bottom_left_sample {
+        if top_left_sample {
+            curr_depth := perlin_search_axis_collision(noise, {bounds.x, bounds.y}, {0, -1}, bounds.height, 0)
+            if curr_depth < depth {
+                depth = curr_depth
+                collided = true
+                normal = {0, 1}
+            }
+        } else if bottom_left_sample {
+            curr_depth := perlin_search_axis_collision(noise, {bounds.x, bounds.y+bounds.height}, {0, 1}, bounds.height, 0)
+            if curr_depth < depth {
+                depth = curr_depth
+                collided = true
+                normal = {0, 1}
+            }
+        } else {
+            fmt.println(noise, bounds, "both ways!!")
+            assert(false)
+        }
+    }
+
+    if bottom_left_sample || bottom_right_sample {
+        if bottom_left_sample {
+            curr_depth := perlin_search_axis_collision(noise, {bounds.x, bounds.y+bounds.height}, {1, 0}, 0, bounds.width)
+            if curr_depth < depth {
+                depth = curr_depth
+                collided = true
+                normal = {0, 1}
+            }
+        } else if bottom_right_sample {
+            curr_depth := perlin_search_axis_collision(noise, {bounds.x, bounds.y+bounds.height}, {-1, 0}, 0, bounds.width)
+            if curr_depth < depth {
+                depth = curr_depth
+                collided = true
+                normal = {0, 1}
+            }
+        } else {
+            fmt.println(noise, bounds, "both ways!!")
+            assert(false)
+        }
+    }
+
+    if top_left_sample || top_right_sample {
+        if top_left_sample {
+            curr_depth := perlin_search_axis_collision(noise, {bounds.x, bounds.y+bounds.height}, {1, 0}, 0, bounds.width)
+            if curr_depth < depth {
+                depth = curr_depth
+                collided = true
+                normal = {0, 1}
+            }
+        } else if top_right_sample {
+            curr_depth := perlin_search_axis_collision(noise, {bounds.x+bounds.width, bounds.y+bounds.height}, {-1, 0}, 0, bounds.width)
+            if curr_depth < depth {
+                depth = curr_depth
+                collided = true
+                normal = {0, 1}
+            }
+        } else {
+            fmt.println(noise, bounds, "both ways!!")
+            assert(false)
+        }
+    }
+    
+    if top_right_sample || bottom_right_sample {
+        if top_right_sample {
+            curr_depth := perlin_search_axis_collision(noise, {bounds.x+bounds.width, bounds.y+bounds.height}, {0, -1}, bounds.height, 0)
+            if curr_depth < depth {
+                depth = curr_depth
+                collided = true
+                normal = {0, 1}
+            }
+        } else if bottom_right_sample {
+            curr_depth := perlin_search_axis_collision(noise, {bounds.x+bounds.width, bounds.y}, {0, 1}, bounds.height, 0)
+            if curr_depth < depth {
+                depth = curr_depth
+                collided = true
+                normal = {0, 1}
+            }
+        } else {
+            fmt.println(noise, bounds, "both ways!!")
+            assert(false)
+        }
+    }
+
+    return collided, normal, depth
+}
+
+render_perlin_noise_cpu :: proc(noise: PerlinNoiseWorld, viewport: WorldViewport2D) {
+    inv_mat := la.inverse(get_viewport_matrix(viewport))
+
+    for x in viewport.screen_rect.x..<viewport.screen_rect.x+viewport.screen_rect.width {
+        for y in viewport.screen_rect.y..<viewport.screen_rect.y+viewport.screen_rect.height {
+            // lags otherwise
+            if i32(x) % 20 != 0 || i32(y) % 20 != 0 {
+                continue
+            }
+
+            sample_pos := ut.apply_matrix_to_point(inv_mat, {x, y})+noise.origin_offset
+
+            if sample_perlin_noise(noise.seed, sample_pos * noise.frequency) < noise.threshold {
+                rl.DrawPixel(i32(x), i32(y), rl.BLACK)
+            }
+        }
+    }
+}
+
+Vertex :: struct {
+    position: [2]f32,
 }
 
 import "core:fmt"
+
+render_perlin_noise :: proc(noise: ^PerlinNoiseWorld, viewport: WorldViewport2D) {
+    inv_mat := la.inverse(get_viewport_matrix(viewport))
+    screen_rect := viewport.screen_rect
+
+    perlinSeedLoc := rl.GetShaderLocation(noise.shader, "perlinSeed")
+    thresholdLoc := rl.GetShaderLocation(noise.shader, "threshold")
+    frequencyLoc := rl.GetShaderLocation(noise.shader, "frequency")
+
+    threshold := f32(noise.threshold)
+    frequency := f32(noise.frequency)
+
+    rl.BeginShaderMode(noise.shader)
+
+    rl.SetShaderValue(noise.shader, perlinSeedLoc, &noise.seed, .INT)
+    rl.SetShaderValue(noise.shader, thresholdLoc, &threshold, .FLOAT)
+    rl.SetShaderValue(noise.shader, frequencyLoc, &frequency, .FLOAT)
+
+    rlgl.Begin(rlgl.QUADS)
+
+    top_left := ut.apply_matrix_to_point(inv_mat, {screen_rect.x, screen_rect.y})
+    rlgl.TexCoord2f(f32(top_left.x), f32(top_left.y))
+    rlgl.Vertex2f(auto_cast screen_rect.x, auto_cast screen_rect.y)
+
+    bottom_left := ut.apply_matrix_to_point(inv_mat, {screen_rect.x, screen_rect.y+screen_rect.height})
+    rlgl.TexCoord2f(f32(bottom_left.x), f32(bottom_left.y))
+    rlgl.Vertex2f(auto_cast screen_rect.x, auto_cast (screen_rect.y+screen_rect.height))
+
+    bottom_right := ut.apply_matrix_to_point(inv_mat, {screen_rect.x+screen_rect.width, screen_rect.y+screen_rect.height})
+    rlgl.TexCoord2f(f32(bottom_right.x), f32(bottom_right.y))
+    rlgl.Vertex2f(auto_cast (screen_rect.x+screen_rect.width), auto_cast (screen_rect.y+screen_rect.height))
+
+    top_right := ut.apply_matrix_to_point(inv_mat, {screen_rect.x+screen_rect.width, screen_rect.y})
+    rlgl.TexCoord2f(f32(top_right.x), f32(top_right.y))
+    rlgl.Vertex2f(auto_cast (screen_rect.x+screen_rect.width), auto_cast screen_rect.y)
+
+    rlgl.End()
+
+    rl.EndShaderMode()
+}
 
 output_perlin_bg_test :: proc(size: [2]u16) {
     seed: u32 = 101
@@ -79,9 +281,19 @@ output_perlin_bg_test :: proc(size: [2]u16) {
 
     for x in 0..<f64(size.x) {
         for y in 0..<f64(size.y) {
-            s := sample_perlin_noise(seed, {x*0.01, y*0.01})*255
-            fmt.println(s)
-            rl.DrawPixel(auto_cast x, auto_cast y, rl.Color{u8(s), u8(s), u8(s), 255})
+            f: f64 = 0.1
+            s1 := sample_perlin_noise(seed, {x*0.1*f, y*0.1*f})*0.5*0.5*0.75
+            s2 := sample_perlin_noise(seed, {x*0.4*f, y*0.4*f})*0.5*0.5*0.75
+            s3 := sample_perlin_noise(seed, {x*0.025*f, y*0.025*f})*0.75*0.50
+            s4 := sample_perlin_noise(seed, {x*0.0125*f, y*0.0125*f})*0.25
+            s := (s1+s2+s3+s4)//*255
+            //rl.DrawPixel(auto_cast x, auto_cast y, rl.Color{u8(s), u8(s), u8(s), 255})
+
+            if s > 0.5 {
+                rl.DrawPixel(auto_cast x, auto_cast y, rl.WHITE)
+            } else {
+                rl.DrawPixel(auto_cast x, auto_cast y, rl.BLACK)
+            }
         }
     }
 
