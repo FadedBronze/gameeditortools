@@ -503,7 +503,7 @@ update :: proc(appdata: ^AppData, delta: f32) {
 
                 box2 := ut.apply_matrix_to_bounds(ut.create_matrix_from_transform(entity2.transform), entity2.hitbox)
 
-                hit, normal, depth := collide_aabb(box, box2)
+                hit, normal, depth := ut.collide_aabb(box, box2)
 
                 if hit {
                     mass_sum := entity.mass + entity2.mass
@@ -536,7 +536,7 @@ update :: proc(appdata: ^AppData, delta: f32) {
             }
 
             for bound, i in appdata.computed_simplified_collision_hitboxes {
-                hit, normal, depth := collide_aabb(box, bound)
+                hit, normal, depth := ut.collide_aabb(box, bound)
 
                 if hit {
                     entity.transform.offset -= normal * depth
