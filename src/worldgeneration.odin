@@ -296,3 +296,74 @@ output_perlin_bg_test :: proc(size: [2]u16) {
     img := rl.LoadImageFromTexture(render_texture.texture)
     rl.ExportImage(img, "./perlin_bg_test.png")
 }
+
+Chunk :: struct {
+    vertices: [][2]f32,
+    indices: []u32,
+}
+
+WorldMesh :: struct {
+    chunks: [dynamic]Chunk,
+    chunk_size: [2]f32,
+    chunk_map: map[[2]i32]^Chunk,
+    noise: PerlinNoiseWorld,
+}
+
+find_chunks_within_bounds :: proc(world: ^WorldMesh, bounds: ut.Bounds(f32)) -> ut.Bounds(i32) {
+    unimplemented()
+}
+
+// if part of a chunk is within `preload_chunks_within_distance` of a viewport edge it will also get loaded
+load_chunks_around_viewport :: proc(world: ^WorldMesh, viewport: WorldViewport2D, preload_chunks_within_distance: f32, init_allocator := context.allocator) {
+    mat := get_viewport_matrix(viewport)
+    inv_mat := la.inverse(mat)
+    preload_chunks_within_distance := f64(preload_chunks_within_distance)
+
+    chunk_loading_area := ut.apply_matrix_to_bounds(inv_mat, {
+        x = viewport.screen_rect.x - preload_chunks_within_distance,
+        y = viewport.screen_rect.y - preload_chunks_within_distance,
+        width = viewport.screen_rect.width + 2*preload_chunks_within_distance,
+        height = viewport.screen_rect.height + 2*preload_chunks_within_distance,
+    })
+
+    chunks := find_chunks_within_bounds(world, ut.bounds_to_bounds(f32, chunk_loading_area))
+
+    assert(world.chunk_size.x != 0)
+    assert(world.chunk_size.y != 0)
+
+    for x in chunks.x..<chunks.x+chunks.width {
+        for y in chunks.y..<chunks.y+chunks.height {
+            chunk_area: ut.Bounds(f32) = {
+                x = f32(x) * world.chunk_size.x,
+                y = f32(y) * world.chunk_size.y,
+                width = world.chunk_size.x,
+                height = world.chunk_size.y,
+            }
+
+            if _, exists := world.chunk_map[{x, y}]; exists {
+                continue
+            } else {
+                mesh := ut.marching_squares(
+                    index_type = u32, 
+                    implicit_fn = proc(userdata: ^PerlinNoiseWorld, position: [2]f32) -> f32 {
+                        noise := userdata
+                        return f32(sample_perlin_noise(noise.seed, ({f64(position.x), f64(position.y)}+noise.origin_offset)*noise.frequency))
+                    }, 
+                    marching_area = chunk_area, 
+                    target_square_size = 0.1,
+                    threshold = f32(world.noise.threshold),
+                    lower_than_threshold_inside = true,
+                    userdata = &world.noise,
+                    allocator = init_allocator,
+                )
+                append(&world.chunks, Chunk {
+                    vertices = mesh.vertices,
+                    indices = mesh.indices,
+                })
+                new_chunk_index := len(world.chunks)-1
+                world.chunk_map[{x, y}] = &world.chunks[new_chunk_index]
+            }
+        }
+    }
+}
+

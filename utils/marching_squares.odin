@@ -4,18 +4,19 @@ import "base:intrinsics"
 
 // outputs in CCW winding order
 marching_squares :: proc(
-    $IndexType: typeid,
-    implicit: proc([2]$T) -> T, 
+    $index_type: typeid,
+    implicit_fn: proc(^$UserDatatype, [2]$T) -> T, 
     marching_area: Bounds(T), 
     target_square_size: T, 
     threshold: T,
     lower_than_threshold_inside: bool,
+    userdata: ^UserDatatype,
     allocator := context.allocator
-) -> struct(T: typeid) { vertices: [][2]T, indices: []IndexType } where intrinsics.type_is_float(T) && intrinsics.type_is_integer(IndexType) {
-    mesh: Mesh(T, IndexType) = {
+) -> struct(T: typeid) { vertices: [][2]T, indices: []index_type } where intrinsics.type_is_float(T) && intrinsics.type_is_integer(index_type) {
+    mesh: Mesh(T, index_type) = {
         vertices = make([dynamic]T, allocator),
-        indices = make([dynamic]IndexType),
-        vertex_cache = make(map[[2]T]IndexType),
+        indices = make([dynamic]index_type),
+        vertex_cache = make(map[[2]T]index_type),
     }
 
     Mesh :: struct(U: typeid, I: typeid) {
@@ -66,21 +67,21 @@ marching_squares :: proc(
     square_height := marching_area / y_squares
 
     // top left corner
-    corner: [2]T = 0
+    corner: [2]T = {marching_area.x, marching_area.y}
 
     for corner.x < marching_area.width {
         for corner.y < marching_area.height {
             top_left := corner
-            top_left_level := implicit(top_left)
+            top_left_level := implicit_fn(userdata, top_left)
 
             top_right := corner + {square_width, 0}
-            top_right_level := implicit(top_right)
+            top_right_level := implicit_fn(userdata, top_right)
 
             bottom_right := corner + {square_width, square_height}
-            bottom_right_level := implicit(bottom_right)
+            bottom_right_level := implicit_fn(userdata, bottom_right)
 
             bottom_left := corner + {0, square_height}
-            bottom_left_level := implicit(bottom_left)
+            bottom_left_level := implicit_fn(userdata, bottom_left)
 
             cases: bit_set[enum {TopLeft, TopRight, BottomLeft, BottomRight}] 
 
@@ -185,7 +186,7 @@ marching_squares :: proc(
                 top := x2 * (top_right - top_left) + top_left
 
                 middle := (right - left) * (x1+x2)/2 + left
-                threshold_middle := implicit(middle)
+                threshold_middle := implicit_fn(userdata, middle)
 
                 if cases == {.TopRight, .BottomLeft} {
                     if threshold_middle {
