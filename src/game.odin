@@ -1068,7 +1068,7 @@ init_app :: proc(appdata: ^AppData, allocator: mem.Allocator) {
 
     appdata.perlin_noise = PerlinNoiseWorld {
         frequency = 0.1,
-        seed = 102,
+        seed = 138,
         threshold = 0.5,
         origin_offset = {0, 0},
         shader = rl.LoadShader("shader.vert", "shader.frag"),

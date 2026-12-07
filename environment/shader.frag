@@ -9,10 +9,24 @@ uniform float frequency;
 
 const float PI = 3.14159265359;
 
-vec2 random_grad(uint seed, vec2 st) {
-    // will choose a different method this is fine for now
-    float fseed = float(seed % 10000u);
-    float angle = fract(sin(dot(vec3(st.x, st.y, fseed), vec3(12.9898, 78.233, 32.932))) * 43758.5453123)*PI*2;
+uint uint32_hash(uint num) {
+    uint x = num;
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
+}
+
+vec2 random_grad(uint seed, vec2 position) {
+    uint hashed = uint32_hash(
+        uint(int(position.x))*2000u+
+        uint(int(position.y))*1243u+
+        seed
+    );
+    float random = float(hashed) / 4294967295.0;
+    float angle = random * 2.0 * PI;
     return vec2(cos(angle), sin(angle));
 }
 
@@ -64,7 +78,10 @@ float sample_perlin_noise(uint perlinSeed, vec2 position) {
 
 void main() {
     float samp = sample_perlin_noise(perlinSeed, perlinSamplePos*frequency);
-    //finalColor = vec4(1.0*samp, 1.0*samp, 1.0*samp, 1.0);//vec4(perlinSamplePos, 1.0, 1.0);
+
+    //float seedColor = float(perlinSeed)/255.0; //float(uint32_hash(perlinSeed+10u))/4294967295.0f;
+
+    //finalColor = vec4(seedColor, seedColor, seedColor, 1.0);
     if (samp > threshold) {
         finalColor = vec4(1.0, 1.0, 1.0, 0.0);
     } else {

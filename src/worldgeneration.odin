@@ -10,28 +10,55 @@ import ut "project:utils"
 import "vendor:raylib/rlgl"
 
 // position should be floored to a corner point
+//get_position_grad_vector :: proc(seed: u32, position: la.Vector2f64) -> la.Vector2f64 {
+//    seed := seed
+//
+//    position_i32 := [2]i32{
+//        i32(position.x),
+//        i32(position.y),
+//    }
+//
+//    position_bytes := slice.from_ptr(transmute(^u8)&position_i32, 8)
+//    seed_bytes := slice.from_ptr(transmute(^u8)&seed, 4)
+//
+//    hash_bytes: [12]u8
+//    copy(hash_bytes[0:8], position_bytes)
+//    copy(hash_bytes[8:12], seed_bytes)
+//
+//    // there likely is a better way to do this
+//    bottom_left_seed := xxhash.XXH3_64(hash_bytes[:])
+//    rand.reset(bottom_left_seed)
+//
+//    angle := rand.float64_uniform(0.0, math.PI*2)
+//
+//    return {math.cos(angle), math.sin(angle)}
+//}
+
+fract :: proc(num: $T) -> T {
+    return num - math.floor(num)
+}
+
+// exists in fragment shader aswell
+uint32_hash :: proc(num: u32) -> u32 {
+    x: u32 = num
+    x ~= x >> 16
+    x *= 0x7FEB352D
+    x ~= x >> 15;
+    x *= 0x846CA68B
+    x ~= x >> 16;
+    return x;
+}
+
+// exists in fragment shader aswell
 get_position_grad_vector :: proc(seed: u32, position: la.Vector2f64) -> la.Vector2f64 {
-    seed := seed
-
-    position_i32 := [2]i32{
-        i32(position.x),
-        i32(position.y),
-    }
-
-    position_bytes := slice.from_ptr(transmute(^u8)&position_i32, 8)
-    seed_bytes := slice.from_ptr(transmute(^u8)&seed, 4)
-
-    hash_bytes: [12]u8
-    copy(hash_bytes[0:8], position_bytes)
-    copy(hash_bytes[8:12], seed_bytes)
-
-    // there likely is a better way to do this
-    bottom_left_seed := xxhash.XXH3_64(hash_bytes[:])
-    rand.reset(bottom_left_seed)
-
-    angle := rand.float64_uniform(0.0, math.PI*2)
-
-    return {math.cos(angle), math.sin(angle)}
+    hashed: u32 = uint32_hash(
+        u32(i32(position.x))*2000+
+        u32(i32(position.y))*1243+
+        seed
+    )
+    random := f32(hashed) / 4294967295.0;
+    angle := f64(random * 2.0 * math.PI);
+    return la.Vector2f64{math.cos(angle), math.sin(angle)};
 }
 
 ease :: proc(t: f64) -> f64 {
@@ -214,14 +241,14 @@ render_perlin_noise_cpu :: proc(noise: PerlinNoiseWorld, viewport: WorldViewport
     for x in viewport.screen_rect.x..<viewport.screen_rect.x+viewport.screen_rect.width {
         for y in viewport.screen_rect.y..<viewport.screen_rect.y+viewport.screen_rect.height {
             // lags otherwise
-            if i32(x) % 20 != 0 || i32(y) % 20 != 0 {
+            if i32(x) % 40 != 0 || i32(y) % 40 != 0 {
                 continue
             }
 
             sample_pos := ut.apply_matrix_to_point(inv_mat, {x, y})+noise.origin_offset
 
             if sample_perlin_noise(noise.seed, sample_pos * noise.frequency) < noise.threshold {
-                rl.DrawPixel(i32(x), i32(y), rl.BLACK)
+                rl.DrawCircle(auto_cast x, auto_cast y, 2.5, rl.RED)
             }
         }
     }
@@ -246,7 +273,7 @@ render_perlin_noise :: proc(noise: ^PerlinNoiseWorld, viewport: WorldViewport2D)
 
     rl.BeginShaderMode(noise.shader)
 
-    rl.SetShaderValue(noise.shader, perlinSeedLoc, &noise.seed, .INT)
+    rl.SetShaderValue(noise.shader, perlinSeedLoc, &noise.seed, auto_cast 8)
     rl.SetShaderValue(noise.shader, thresholdLoc, &threshold, .FLOAT)
     rl.SetShaderValue(noise.shader, frequencyLoc, &frequency, .FLOAT)
 
@@ -271,6 +298,12 @@ render_perlin_noise :: proc(noise: ^PerlinNoiseWorld, viewport: WorldViewport2D)
     rlgl.End()
 
     rl.EndShaderMode()
+
+    render_perlin_noise_cpu(noise^, viewport)
+
+    //seedColor := f32(noise.seed)/255//f32(uint32_hash(noise.seed+10))/4294967295.0;
+    //seedColor := f32(uint32_hash(noise.seed))/4294967295.0;
+    //fmt.println(seedColor)
 }
 
 output_perlin_bg_test :: proc(size: [2]u16) {
