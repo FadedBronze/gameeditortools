@@ -551,6 +551,19 @@ update :: proc(appdata: ^AppData, delta: f32) {
                     entity.velocity -= friction
                 }
             }
+
+            if hit, normal, depth := perlin_world_collision_against_bounds(appdata.perlin_noise, box); hit {
+                entity.transform.offset -= normal * depth
+
+                vel_mag := la.length(entity.velocity)
+                vel_normal := la.normalize(entity.velocity)
+                surface_normal := normal
+                surface := la.vector2_orthogonal(surface_normal)
+
+                entity.velocity -= (la.dot(surface_normal, vel_normal) * vel_mag * (appdata.grid_physics.restitution * entity.physics_surface.restitution + 1)) * surface_normal
+                friction := (la.dot(surface, vel_normal) * vel_mag * (appdata.grid_physics.friction * entity.physics_surface.friction)) * surface
+                entity.velocity -= friction
+            }
             
             if .PlayerControl in entity.flags {
                 if held_action(appdata, .Right) {

@@ -112,126 +112,89 @@ PerlinNoiseWorld :: struct {
     shader: rl.Shader,
 }
 
-perlin_search_axis_collision :: proc(
-    noise: PerlinNoiseWorld, 
-    offset: la.Vector2f64,
-    // make negative if you want collision in top/left direction
-    axis: la.Vector2f64,
-    max: f64,
-    min: f64,
-) -> f64 {
-    // change to some small value maybe
-    if max-min < 1 {
-        return min
-    }
-
-    mid := (max + min)/2
-    highsample := sample_perlin_noise(noise.seed, mid*axis+offset) > noise.threshold
-
-    if highsample {
-        return perlin_search_axis_collision(noise, offset, axis, mid, min)
-    } else {
-        return perlin_search_axis_collision(noise, offset, axis, max, mid)
-    }
-
-    unreachable()
+sample_noise :: proc(noise: PerlinNoiseWorld, position: la.Vector2f64) -> bool {
+    return sample_perlin_noise(noise.seed, (position+noise.origin_offset)*noise.frequency) < noise.threshold
 }
 
 perlin_world_collision_against_bounds :: proc(
     noise: PerlinNoiseWorld, 
     bounds: ut.Bounds(f64)
 ) -> (collided: bool, normal: la.Vector2f64, depth: f64) {
-    top_left_sample := sample_perlin_noise(noise.seed, {bounds.x, bounds.y}) < noise.threshold
-    top_right_sample := sample_perlin_noise(noise.seed, {bounds.x+bounds.width, bounds.y}) < noise.threshold
-    bottom_left_sample := sample_perlin_noise(noise.seed, {bounds.x, bounds.y+bounds.height}) < noise.threshold
-    bottom_right_sample := sample_perlin_noise(noise.seed, {bounds.x+bounds.width, bounds.y+bounds.height}) < noise.threshold
+    y_offset: f64 = 0
+    x_offset: f64 = 0
+
+    bottom_left_sample := sample_noise(noise, {bounds.x, bounds.y+bounds.height})
+    bottom_right_sample := sample_noise(noise, {bounds.x+bounds.width, bounds.y+bounds.height})
 
     collided = false
+    increment: f64 = 0.01
+    depth = 1000000
 
-    if top_left_sample || bottom_left_sample {
-        if top_left_sample {
-            curr_depth := perlin_search_axis_collision(noise, {bounds.x, bounds.y}, {0, -1}, bounds.height, 0)
-            if curr_depth < depth {
-                depth = curr_depth
-                collided = true
-                normal = {0, 1}
-            }
-        } else if bottom_left_sample {
-            curr_depth := perlin_search_axis_collision(noise, {bounds.x, bounds.y+bounds.height}, {0, 1}, bounds.height, 0)
-            if curr_depth < depth {
-                depth = curr_depth
-                collided = true
-                normal = {0, 1}
-            }
-        } else {
-            fmt.println(noise, bounds, "both ways!!")
-            assert(false)
-        }
+    for bottom_left_sample || bottom_right_sample {
+        bottom_left_sample = sample_noise(noise, {bounds.x, bounds.y+bounds.height-y_offset})
+        bottom_right_sample = sample_noise(noise, {bounds.x+bounds.width, bounds.y+bounds.height-y_offset})
+        y_offset += increment
     }
 
-    if bottom_left_sample || bottom_right_sample {
-        if bottom_left_sample {
-            curr_depth := perlin_search_axis_collision(noise, {bounds.x, bounds.y+bounds.height}, {1, 0}, 0, bounds.width)
-            if curr_depth < depth {
-                depth = curr_depth
-                collided = true
-                normal = {0, 1}
-            }
-        } else if bottom_right_sample {
-            curr_depth := perlin_search_axis_collision(noise, {bounds.x, bounds.y+bounds.height}, {-1, 0}, 0, bounds.width)
-            if curr_depth < depth {
-                depth = curr_depth
-                collided = true
-                normal = {0, 1}
-            }
-        } else {
-            fmt.println(noise, bounds, "both ways!!")
-            assert(false)
-        }
+    if y_offset > 0 && y_offset < depth {
+        depth = y_offset
+        normal = {0, 1}
+        collided = true
     }
 
-    if top_left_sample || top_right_sample {
-        if top_left_sample {
-            curr_depth := perlin_search_axis_collision(noise, {bounds.x, bounds.y+bounds.height}, {1, 0}, 0, bounds.width)
-            if curr_depth < depth {
-                depth = curr_depth
-                collided = true
-                normal = {0, 1}
-            }
-        } else if top_right_sample {
-            curr_depth := perlin_search_axis_collision(noise, {bounds.x+bounds.width, bounds.y+bounds.height}, {-1, 0}, 0, bounds.width)
-            if curr_depth < depth {
-                depth = curr_depth
-                collided = true
-                normal = {0, 1}
-            }
-        } else {
-            fmt.println(noise, bounds, "both ways!!")
-            assert(false)
-        }
+    y_offset = 0
+
+    top_left_sample := sample_noise(noise, {bounds.x, bounds.y})
+    top_right_sample := sample_noise(noise, {bounds.x+bounds.width, bounds.y})
+
+    for top_left_sample || top_right_sample {
+        top_left_sample = sample_noise(noise, {bounds.x, bounds.y+y_offset})
+        top_right_sample = sample_noise(noise, {bounds.x+bounds.width, bounds.y+y_offset})
+        y_offset += increment
     }
+
+    if y_offset > 0 && y_offset < depth {
+        depth = y_offset
+        normal = {0, -1}
+        collided = true
+    }
+
+    y_offset = 0
     
-    if top_right_sample || bottom_right_sample {
-        if top_right_sample {
-            curr_depth := perlin_search_axis_collision(noise, {bounds.x+bounds.width, bounds.y+bounds.height}, {0, -1}, bounds.height, 0)
-            if curr_depth < depth {
-                depth = curr_depth
-                collided = true
-                normal = {0, 1}
-            }
-        } else if bottom_right_sample {
-            curr_depth := perlin_search_axis_collision(noise, {bounds.x+bounds.width, bounds.y}, {0, 1}, bounds.height, 0)
-            if curr_depth < depth {
-                depth = curr_depth
-                collided = true
-                normal = {0, 1}
-            }
-        } else {
-            fmt.println(noise, bounds, "both ways!!")
-            assert(false)
-        }
+    top_left_sample = sample_noise(noise, {bounds.x, bounds.y})
+    bottom_left_sample = sample_noise(noise, {bounds.x, bounds.y+bounds.height})
+    
+    for top_left_sample || bottom_left_sample {
+        top_left_sample = sample_noise(noise, {bounds.x+x_offset, bounds.y})
+        bottom_left_sample = sample_noise(noise, {bounds.x+x_offset, bounds.y+bounds.height})
+        x_offset += increment
     }
 
+    if x_offset > 0 && x_offset < depth {
+        depth = x_offset
+        normal = {-1, 0}
+        collided = true
+    }
+
+    x_offset = 0
+    
+    bottom_right_sample = sample_noise(noise, {bounds.x+bounds.width, bounds.y+bounds.height})
+    top_right_sample = sample_noise(noise, {bounds.x+bounds.width, bounds.y})
+    
+    for top_right_sample || bottom_right_sample {
+        top_right_sample = sample_noise(noise, {bounds.x+bounds.width-x_offset, bounds.y})
+        bottom_right_sample = sample_noise(noise, {bounds.x+bounds.width-x_offset, bounds.y+bounds.height})
+        x_offset += increment
+    }
+
+    if x_offset > 0 && x_offset < depth {
+        depth = x_offset
+        normal = {1, 0}
+        collided = true
+    }
+
+    x_offset = 0
+    
     return collided, normal, depth
 }
 
@@ -299,7 +262,7 @@ render_perlin_noise :: proc(noise: ^PerlinNoiseWorld, viewport: WorldViewport2D)
 
     rl.EndShaderMode()
 
-    render_perlin_noise_cpu(noise^, viewport)
+    //render_perlin_noise_cpu(noise^, viewport)
 
     //seedColor := f32(noise.seed)/255//f32(uint32_hash(noise.seed+10))/4294967295.0;
     //seedColor := f32(uint32_hash(noise.seed))/4294967295.0;
