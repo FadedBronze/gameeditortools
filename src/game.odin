@@ -34,14 +34,14 @@ EntityFlags :: enum {
 Entity :: struct {
     flags: bit_set[EntityFlags] "dropdown",
     grid_area: ut.Bounds(i32) "group",
-    velocity: la.Vector2f64 "text",
+    velocity: la.Vector2f32 "text",
     physics_surface: PhysicsSurface "group",
-    hitbox: ut.Bounds(f64) "group",
-    transform: ut.Transform(f64) "group",
+    hitbox: ut.Bounds(f32) "group",
+    transform: ut.Transform(f32) "group",
     sprite: FirstGameSheetId "dropdown",
-    mass: f64 "text",
+    mass: f32 "text",
     // 1.0 is no gravity
-    gravity_reduction: f64 "text",
+    gravity_reduction: f32 "text",
 }
 
 Environment :: struct {
@@ -62,8 +62,8 @@ FRAME_MEMORY_BUFFER_SIZE :: 50000000
 ViewportDrag :: struct {
     active: editorui.ViewportIndex,
     mouse_start: la.Vector2f32,
-    camera_start: la.Vector2f64,
-    camera_inverse_transform_matrix: la.Matrix3f64,
+    camera_start: la.Vector2f32,
+    camera_inverse_transform_matrix: la.Matrix3f32,
 }
 
 Views :: enum {
@@ -174,7 +174,7 @@ AppData :: struct {
     input_actions_this_frame: []GameAction,
 
     // this has to be added to to input system soon though
-    world_mouse_position: la.Vector2f64,
+    world_mouse_position: la.Vector2f32,
 
     pref_stats: struct {
         fps: f32 "readonly text",
@@ -195,7 +195,7 @@ AppData :: struct {
     camera_follow: CameraFollow,
     drag: Drag,
     game_ui_context: ^clay.Context,
-    computed_simplified_collision_hitboxes: []ut.Bounds(f64), // greedy meshed hitboxes
+    computed_simplified_collision_hitboxes: []ut.Bounds(f32), // greedy meshed hitboxes
 
     // if you want to increase or decrease world bounds
     new_bounds: ut.Bounds(i32) "group",
@@ -275,8 +275,8 @@ ReplayInfo :: struct {
 // TODO will have to redo the greedy mesher to support varying properties on different tiles
 // OR apply different properties to different tiles sharing the same body (which I am leaning towards)
 PhysicsSurface :: struct {
-    restitution: f64 "text",
-    friction: f64 "text",
+    restitution: f32 "text",
+    friction: f32 "text",
 }
 
 _general_action :: proc(appdata: ^AppData, action_name: GameActionNames, trigger: GameActionTrigger) -> bool {
@@ -477,7 +477,7 @@ update :: proc(appdata: ^AppData, delta: f32) {
 
     appdata.replay_info.action = .Continue
 
-    dt := f64(appdata.delta_time)
+    dt := appdata.delta_time
     b := appdata.grid.bounds
 
     for i in 0..<appdata.entities_count {
@@ -490,7 +490,7 @@ update :: proc(appdata: ^AppData, delta: f32) {
         if .Physics in entity.flags {
             grid_mat := ut.create_matrix_from_transform(appdata.linegrid.transform)
 
-            entity.velocity += grid_to_world_position({0.0, 9.81} * (1 - entity.gravity_reduction), appdata.linegrid) * f64(appdata.delta_time)
+            entity.velocity += grid_to_world_position({0.0, 9.81} * (1 - entity.gravity_reduction), appdata.linegrid) * f32(appdata.delta_time)
             
             box := ut.apply_matrix_to_bounds(ut.create_matrix_from_transform(entity.transform), entity.hitbox)
 
@@ -589,8 +589,8 @@ update :: proc(appdata: ^AppData, delta: f32) {
             //if .PlayerControl in entity.flags {
             //    delta := (appdata.world_mouse_position-entity.transform.offset)
 
-            //    dir: la.Vector2f64 = la.vector_normalize(delta)
-            //    rotations_per_second: f64 = 1.0/2.0
+            //    dir: la.Vector2f32 = la.vector_normalize(delta)
+            //    rotations_per_second: f32 = 1.0/2.0
 
             //    if held_action(appdata, .Up) {
             //        entity.velocity += dir * 300 * dt
@@ -630,8 +630,8 @@ update :: proc(appdata: ^AppData, delta: f32) {
     appdata.frame_number += 1
 }
 
-find_closest_entity_within_distance :: proc(appdata: ^AppData, world_position: la.Vector2f64, distance: f64) -> (u32, ^Entity) {
-    smallest_distance: f64 = distance
+find_closest_entity_within_distance :: proc(appdata: ^AppData, world_position: la.Vector2f32, distance: f32) -> (u32, ^Entity) {
+    smallest_distance: f32 = distance
     closest_entity: ^Entity = nil
     closest_id: u32 = 0
 
@@ -657,7 +657,7 @@ place_entity :: proc(appdata: ^AppData, viewport_id: editorui.ViewportIndex, all
     
     mouse_pos := rl.GetMousePosition()
     // TODO: needs to be replaced with pointer over from editor since ui may need to go over
-    within := ut.position_within_bounds(la.Vector2f64{f64(mouse_pos.x), f64(mouse_pos.y)}, viewport.screen_rect)
+    within := ut.position_within_bounds(la.Vector2f32{f32(mouse_pos.x), f32(mouse_pos.y)}, viewport.screen_rect)
     world_mouse_pos := screen_to_world_space(viewport^, auto_cast mouse_pos)
     
     // snapping stuff thinggy
@@ -687,7 +687,7 @@ place_tile :: proc(appdata: ^AppData, viewport_id: editorui.ViewportIndex, alloc
 
     mouse_pos := rl.GetMousePosition()
     // TODO: needs to be replaced with pointer over from editor since ui may need to go over
-    within := ut.position_within_bounds(la.Vector2f64{f64(mouse_pos.x), f64(mouse_pos.y)}, viewport.screen_rect)
+    within := ut.position_within_bounds(la.Vector2f32{f32(mouse_pos.x), f32(mouse_pos.y)}, viewport.screen_rect)
     world_mouse_pos := screen_to_world_space(viewport^, auto_cast mouse_pos)
 
     tilegrid_position := world_to_tile_pos(world_mouse_pos, appdata.linegrid)
@@ -702,13 +702,13 @@ place_tile :: proc(appdata: ^AppData, viewport_id: editorui.ViewportIndex, alloc
     }
 }
 
-grid_to_world_position :: proc(position: la.Vector2f64, linegrid: RectangleLineGrid) -> la.Vector2f64 {
+grid_to_world_position :: proc(position: la.Vector2f32, linegrid: RectangleLineGrid) -> la.Vector2f32 {
     mat := ut.create_matrix_from_transform(linegrid.transform)
-    return ut.apply_matrix_to_point(mat, la.Vector2f64{position.x*linegrid.width, position.y*linegrid.height})
+    return ut.apply_matrix_to_point(mat, la.Vector2f32{position.x*linegrid.width, position.y*linegrid.height})
 }
 
-grid_bounds_to_worldspace_bounds :: proc(bound: ut.Bounds(f64), linegrid: RectangleLineGrid) -> (worldspace_bounds: ut.Bounds(f64)) {
-    cellsize_scaled_cell_bound := ut.Bounds(f64) {
+grid_bounds_to_worldspace_bounds :: proc(bound: ut.Bounds(f32), linegrid: RectangleLineGrid) -> (worldspace_bounds: ut.Bounds(f32)) {
+    cellsize_scaled_cell_bound := ut.Bounds(f32) {
         bound.x*linegrid.width, 
         bound.y*linegrid.height, 
         bound.width*linegrid.width, 
@@ -758,14 +758,14 @@ render_outside_clipping_rect :: proc(appdata: ^AppData, viewport: ^WorldViewport
     update_shadow_map(appdata, viewport)
 }
 
-render_worldspace_point :: proc(viewport: WorldViewport2D, point: la.Vector2f64, radius: f64, color: ut.Color) {
+render_worldspace_point :: proc(viewport: WorldViewport2D, point: la.Vector2f32, radius: f32, color: ut.Color) {
     rl.DrawCircleV(auto_cast point, auto_cast radius, auto_cast color)
 }
 
 render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.ViewportIndex) {
     appdata: ^AppData = cast(^AppData)appdata
     viewport := &appdata.viewports[id]
-    viewport.screen_rect = ut.bounds_to_bounds(f64, screen_rect)
+    viewport.screen_rect = ut.bounds_to_bounds(f32, screen_rect)
 
     rl.DrawRectangleRec(transmute(rl.Rectangle)screen_rect, rl.WHITE)
     within := ut.position_within_bounds(rl.GetMousePosition(), screen_rect)
@@ -797,9 +797,9 @@ render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.Viewpo
             if .Exists in tile.environment.flags {
                 id: FirstGameSheetId = tile.environment.sprite
                 
-                viewport_bounds := ut.apply_matrix_to_bounds(mat, ut.Bounds(f64) {
-                    x = f64(x),
-                    y = f64(y),
+                viewport_bounds := ut.apply_matrix_to_bounds(mat, ut.Bounds(f32) {
+                    x = f32(x),
+                    y = f32(y),
                     width = 1,
                     height = 1,
                 })
@@ -819,7 +819,7 @@ render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.Viewpo
         }
 
         if .CameraRoom in entity.flags && .HighlightCameraRooms in viewport.flags {
-            box := ut.bounds_to_bounds(f64, entity.grid_area)
+            box := ut.bounds_to_bounds(f32, entity.grid_area)
             box = grid_bounds_to_worldspace_bounds(box, appdata.linegrid)
             box = ut.apply_matrix_to_bounds(viewport_mat, box)
             
@@ -867,7 +867,7 @@ render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.Viewpo
     }
 
     if .ShowGridOuterBounds in viewport.flags {
-        box := ut.bounds_to_bounds(f64, appdata.grid.bounds)
+        box := ut.bounds_to_bounds(f32, appdata.grid.bounds)
         box = grid_bounds_to_worldspace_bounds(box, appdata.linegrid)
         box = ut.apply_matrix_to_bounds(viewport_mat, box)
         
@@ -944,8 +944,8 @@ update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D) {
     }
 
     if player != -1 {
-        recreate_condition := abs(f64(viewport.shadow_map_texture.texture.height) - viewport.screen_rect.height) > 2 || \
-            abs(f64(viewport.shadow_map_texture.texture.height) - viewport.screen_rect.height) > 2
+        recreate_condition := abs(f32(viewport.shadow_map_texture.texture.height) - viewport.screen_rect.height) > 2 || \
+            abs(f32(viewport.shadow_map_texture.texture.height) - viewport.screen_rect.height) > 2
 
         if recreate_condition {
             fmt.println(viewport.screen_rect.width)
@@ -953,7 +953,7 @@ update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D) {
             viewport.shadow_map_texture = rl.LoadRenderTexture(auto_cast viewport.screen_rect.width, auto_cast viewport.screen_rect.height)
         }
 
-        create_shadow_map(appdata.entities[0:appdata.entities_count], appdata.computed_simplified_collision_hitboxes, ut.Bounds(f64) {
+        create_shadow_map(appdata.entities[0:appdata.entities_count], appdata.computed_simplified_collision_hitboxes, ut.Bounds(f32) {
             -150, -150, 300, 300
         }, viewport^, appdata.frame_mem_alloc)
     }

@@ -1,38 +1,10 @@
 package main
 
 import la "core:math/linalg"
-import "core:math/rand"
 import "core:math"
-import "core:hash/xxhash"
-import "core:slice"
 import rl "vendor:raylib"
 import ut "project:utils"
 import "vendor:raylib/rlgl"
-
-// position should be floored to a corner point
-//get_position_grad_vector :: proc(seed: u32, position: la.Vector2f64) -> la.Vector2f64 {
-//    seed := seed
-//
-//    position_i32 := [2]i32{
-//        i32(position.x),
-//        i32(position.y),
-//    }
-//
-//    position_bytes := slice.from_ptr(transmute(^u8)&position_i32, 8)
-//    seed_bytes := slice.from_ptr(transmute(^u8)&seed, 4)
-//
-//    hash_bytes: [12]u8
-//    copy(hash_bytes[0:8], position_bytes)
-//    copy(hash_bytes[8:12], seed_bytes)
-//
-//    // there likely is a better way to do this
-//    bottom_left_seed := xxhash.XXH3_64(hash_bytes[:])
-//    rand.reset(bottom_left_seed)
-//
-//    angle := rand.float64_uniform(0.0, math.PI*2)
-//
-//    return {math.cos(angle), math.sin(angle)}
-//}
 
 fract :: proc(num: $T) -> T {
     return num - math.floor(num)
@@ -50,24 +22,24 @@ uint32_hash :: proc(num: u32) -> u32 {
 }
 
 // exists in fragment shader aswell
-get_position_grad_vector :: proc(seed: u32, position: la.Vector2f64) -> la.Vector2f64 {
+get_position_grad_vector :: proc(seed: u32, position: la.Vector2f32) -> la.Vector2f32 {
     hashed: u32 = uint32_hash(
         u32(i32(position.x))*2000+
         u32(i32(position.y))*1243+
         seed
     )
     random := f32(hashed) / 4294967295.0;
-    angle := f64(random * 2.0 * math.PI);
-    return la.Vector2f64{math.cos(angle), math.sin(angle)};
+    angle := f32(random * 2.0 * math.PI);
+    return la.Vector2f32{math.cos(angle), math.sin(angle)};
 }
 
-ease :: proc(t: f64) -> f64 {
+ease :: proc(t: f32) -> f32 {
     return ((6*t - 15)*t + 10)*t*t*t;
 }
 
-sample_perlin_noise :: proc(seed: u32, position: la.Vector2f64) -> f64 {
+sample_perlin_noise :: proc(seed: u32, position: la.Vector2f32) -> f32 {
     // each cell is 1 unit
-    corner := la.Vector2f64{math.floor(position.x), math.floor(position.y)}
+    corner := la.Vector2f32{math.floor(position.x), math.floor(position.y)}
 
     bottom_left := corner
     bottom_left_grad := get_position_grad_vector(seed, bottom_left)
@@ -105,29 +77,29 @@ sample_perlin_noise :: proc(seed: u32, position: la.Vector2f64) -> f64 {
 
 PerlinNoiseWorld :: struct {
     seed: u32,
-    origin_offset: la.Vector2f64,
-    frequency: f64,
+    origin_offset: la.Vector2f32,
+    frequency: f32,
     // for collisions and rendering
-    threshold: f64,
+    threshold: f32,
     shader: rl.Shader,
 }
 
-sample_noise :: proc(noise: PerlinNoiseWorld, position: la.Vector2f64) -> bool {
+sample_noise :: proc(noise: PerlinNoiseWorld, position: la.Vector2f32) -> bool {
     return sample_perlin_noise(noise.seed, (position+noise.origin_offset)*noise.frequency) < noise.threshold
 }
 
 perlin_world_collision_against_bounds :: proc(
     noise: PerlinNoiseWorld, 
-    bounds: ut.Bounds(f64)
-) -> (collided: bool, normal: la.Vector2f64, depth: f64) {
-    y_offset: f64 = 0
-    x_offset: f64 = 0
+    bounds: ut.Bounds(f32)
+) -> (collided: bool, normal: la.Vector2f32, depth: f32) {
+    y_offset: f32 = 0
+    x_offset: f32 = 0
 
     bottom_left_sample := sample_noise(noise, {bounds.x, bounds.y+bounds.height})
     bottom_right_sample := sample_noise(noise, {bounds.x+bounds.width, bounds.y+bounds.height})
 
     collided = false
-    increment: f64 = 0.01
+    increment: f32 = 0.01
     depth = 1000000
 
     for bottom_left_sample || bottom_right_sample {
@@ -275,9 +247,9 @@ output_perlin_bg_test :: proc(size: [2]u16) {
     render_texture := rl.LoadRenderTexture(auto_cast size.x, auto_cast size.y)
     rl.BeginTextureMode(render_texture)
 
-    for x in 0..<f64(size.x) {
-        for y in 0..<f64(size.y) {
-            f: f64 = 0.1
+    for x in 0..<f32(size.x) {
+        for y in 0..<f32(size.y) {
+            f: f32 = 0.1
             s1 := sample_perlin_noise(seed, {x*0.1*f, y*0.1*f})*0.5*0.5*0.75
             s2 := sample_perlin_noise(seed, {x*0.4*f, y*0.4*f})*0.5*0.5*0.75
             s3 := sample_perlin_noise(seed, {x*0.025*f, y*0.025*f})*0.75*0.50
@@ -317,7 +289,7 @@ find_chunks_within_bounds :: proc(world: ^WorldMesh, bounds: ut.Bounds(f32)) -> 
 load_chunks_around_viewport :: proc(world: ^WorldMesh, viewport: WorldViewport2D, preload_chunks_within_distance: f32, init_allocator := context.allocator) {
     mat := get_viewport_matrix(viewport)
     inv_mat := la.inverse(mat)
-    preload_chunks_within_distance := f64(preload_chunks_within_distance)
+    preload_chunks_within_distance := f32(preload_chunks_within_distance)
 
     chunk_loading_area := ut.apply_matrix_to_bounds(inv_mat, {
         x = viewport.screen_rect.x - preload_chunks_within_distance,
@@ -347,7 +319,7 @@ load_chunks_around_viewport :: proc(world: ^WorldMesh, viewport: WorldViewport2D
                     index_type = u32, 
                     implicit_fn = proc(userdata: ^PerlinNoiseWorld, position: [2]f32) -> f32 {
                         noise := userdata
-                        return f32(sample_perlin_noise(noise.seed, ({f64(position.x), f64(position.y)}+noise.origin_offset)*noise.frequency))
+                        return f32(sample_perlin_noise(noise.seed, ({f32(position.x), f32(position.y)}+noise.origin_offset)*noise.frequency))
                     }, 
                     marching_area = chunk_area, 
                     target_square_size = 0.1,

@@ -5,10 +5,10 @@ import "core:fmt"
 import ut "project:utils"
 
 CameraFollow :: struct {
-    prev_pos: la.Vector2f64,
+    prev_pos: la.Vector2f32,
 }
 
-follow_player :: proc(camera_follow: ^CameraFollow, appdata: ^AppData, dt: f32) -> la.Vector2f64 {
+follow_player :: proc(camera_follow: ^CameraFollow, appdata: ^AppData, dt: f32) -> la.Vector2f32 {
 
     // find player
     following_entity: ^Entity
@@ -30,14 +30,14 @@ follow_player :: proc(camera_follow: ^CameraFollow, appdata: ^AppData, dt: f32) 
         entity := &appdata.entities[i]
 
         if .CameraRoom in entity.flags {
-            if ut.position_within_bounds(following_entity.transform.offset, ut.bounds_to_bounds(f64, entity.grid_area)) {
+            if ut.position_within_bounds(following_entity.transform.offset, ut.bounds_to_bounds(f32, entity.grid_area)) {
                 following_entity = entity
                 following_entity.transform.offset = auto_cast ut.bounds_center(entity.grid_area)
             }
         }
     }
     
-    camera_follow.prev_pos += (following_entity.transform.offset-camera_follow.prev_pos)*f64(dt)*5
+    camera_follow.prev_pos += (following_entity.transform.offset-camera_follow.prev_pos)*f32(dt)*5
 
     return camera_follow.prev_pos
 }

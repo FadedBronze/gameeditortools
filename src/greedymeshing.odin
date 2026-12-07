@@ -14,7 +14,7 @@ greedy_mesh_grid_into_worldspace_aabb_bounds_list :: proc(
     linegrid: RectangleLineGrid,
     allocator := context.allocator, 
     temp_allocator := context.temp_allocator,
-) -> (worldspace_bounds: []ut.Bounds(f64)) {
+) -> (worldspace_bounds: []ut.Bounds(f32)) {
     bounds := greedy_mesh_grid_into_aabb_list(grid, allocator, temp_allocator);
 
     for i in 0..<len(bounds) {
@@ -30,11 +30,11 @@ greedy_mesh_grid_into_aabb_list :: proc(
     grid: Grid(Tile), 
     allocator := context.allocator, 
     temp_allocator := context.temp_allocator
-) -> (gridspace_bounds: []ut.Bounds(f64)) {
+) -> (gridspace_bounds: []ut.Bounds(f32)) {
     filled_grid: Grid(bool)
     resize_grid(&filled_grid, grid.bounds, temp_allocator)
 
-    simplified_collision_hitboxes := make([dynamic]ut.Bounds(f64))
+    simplified_collision_hitboxes := make([dynamic]ut.Bounds(f32))
 
     min_x := grid.bounds.x;
     max_x := min_x + grid.bounds.width;
@@ -86,11 +86,11 @@ greedy_mesh_grid_into_aabb_list :: proc(
                         }
                     }
 
-                    append(&simplified_collision_hitboxes, ut.Bounds(f64) {
-                        width = f64(new_collision_row_end - new_collision_row_start),
-                        height = f64(collision_hitbox_y_layers),
-                        x = f64(new_collision_row_start),
-                        y = f64(y),
+                    append(&simplified_collision_hitboxes, ut.Bounds(f32) {
+                        width = f32(new_collision_row_end - new_collision_row_start),
+                        height = f32(collision_hitbox_y_layers),
+                        x = f32(new_collision_row_start),
+                        y = f32(y),
                     });
 
                     new_collision_row_start_found = false;
@@ -168,32 +168,32 @@ grid: Grid(Tile)
 
     bounds := greedy_mesh_grid_into_aabb_list(grid)
 
-    expected_bounds: []ut.Bounds(f64) = {
-        ut.Bounds(f64) {
+    expected_bounds: []ut.Bounds(f32) = {
+        ut.Bounds(f32) {
             x = -3,
             y = -2,
             width = 5,
             height = 3,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 2,
             y = 0,
             width = 4,
             height = 1,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = -3,
             y = 1,
             width = 3,
             height = 1,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 3,
             y = 1,
             width = 3,
             height = 4,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 1,
             y = 4,
             width = 2,
@@ -270,44 +270,44 @@ test_greedy_meshing_complex :: proc(t: ^testing.T) {
 
     bounds := greedy_mesh_grid_into_aabb_list(grid)
 
-    expected_bounds: []ut.Bounds(f64) = {
-        ut.Bounds(f64) {
+    expected_bounds: []ut.Bounds(f32) = {
+        ut.Bounds(f32) {
             x = 1,
             y = 1,
             width = 3,
             height = 2,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 9,
             y = 1,
             width = 1,
             height = 7,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 4,
             y = 2,
             width = 3,
             height = 4,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 3,
             y = 3,
             width = 1,
             height = 5,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 7,
             y = 4,
             width = 2,
             height = 2,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 2,
             y = 6,
             width = 1,
             height = 2,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 4,
             y = 6,
             width = 1,
@@ -381,26 +381,26 @@ test_greedy_meshing_edge :: proc(t: ^testing.T) {
     
     bounds := greedy_mesh_grid_into_aabb_list(grid)
     
-    expected_bounds: []ut.Bounds(f64) = {
-        ut.Bounds(f64) {
+    expected_bounds: []ut.Bounds(f32) = {
+        ut.Bounds(f32) {
             x = 0,
             y = 0,
             width = 11,
             height = 1,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 0,
             y = 1,
             width = 1,
             height = 8,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 10,
             y = 1,
             width = 1,
             height = 8,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 1,
             y = 8,
             width = 9,
@@ -471,44 +471,44 @@ test_greedy_meshing_extra_edge_cases :: proc(t: ^testing.T) {
     
     bounds := greedy_mesh_grid_into_aabb_list(grid)
     
-    expected_bounds: []ut.Bounds(f64) = {
-        ut.Bounds(f64) {
+    expected_bounds: []ut.Bounds(f32) = {
+        ut.Bounds(f32) {
             x = 0,
             y = 0,
             width = 5,
             height = 1,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 6,
             y = 0,
             width = 5,
             height = 1,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 10,
             y = 1,
             width = 1,
             height = 8,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 0,
             y = 3,
             width = 1,
             height = 2,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 0,
             y = 6,
             width = 1,
             height = 1,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 1,
             y = 8,
             width = 4,
             height = 1,
         },
-        ut.Bounds(f64) {
+        ut.Bounds(f32) {
             x = 6,
             y = 8,
             width = 4,

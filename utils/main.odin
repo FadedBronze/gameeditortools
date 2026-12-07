@@ -154,35 +154,35 @@ create_matrix :: proc {
     create_matrix_from_values
 }
 
-create_matrix_from_transform :: proc(a: Transform(f64)) -> la.Matrix3x3f64 {
+create_matrix_from_transform :: proc(a: Transform(f32)) -> la.Matrix3x3f32 {
     return create_matrix_from_values(a.offset, a.scale, a.rotation_rad)
 }
 
-create_matrix_from_values :: proc(offset: la.Vector2f64, scale: la.Vector2f64, radians: f64) -> la.Matrix3x3f64 {
-    scale := la.Matrix3x3f64 {
+create_matrix_from_values :: proc(offset: la.Vector2f32, scale: la.Vector2f32, radians: f32) -> la.Matrix3x3f32 {
+    scale := la.Matrix3x3f32 {
         scale.x, 0,       0, 
         0,       scale.y, 0, 
         0,       0,       1,
     }
-    rotate := la.matrix3_rotate_f64(radians, la.Vector3f64{0, 0, 1})
+    rotate := la.matrix3_rotate_f32(radians, la.Vector3f32{0, 0, 1})
     matrix3x3 := la.matrix_mul(scale, rotate)
     matrix3x3[0, 2] += offset.x
     matrix3x3[1, 2] += offset.y
     return matrix3x3
 }
 
-apply_matrix_to_point :: proc(a_mat: la.Matrix3f64, b: la.Vector2f64) -> la.Vector2f64 {
-    return la.matrix_mul_vector(a_mat, la.Vector3f64{b.x, b.y, 1}).xy
+apply_matrix_to_point :: proc(a_mat: la.Matrix3f32, b: la.Vector2f32) -> la.Vector2f32 {
+    return la.matrix_mul_vector(a_mat, la.Vector3f32{b.x, b.y, 1}).xy
 }
 
-apply_matrix_to_bounds :: proc(mat: la.Matrix3f64, b: Bounds(f64)) -> Bounds(f64) {
-    p1 := la.Vector3f64{b.x, b.y, 1}
-    p2 := la.Vector3f64{b.x+b.width, b.y+b.height, 1}
+apply_matrix_to_bounds :: proc(mat: la.Matrix3f32, b: Bounds(f32)) -> Bounds(f32) {
+    p1 := la.Vector3f32{b.x, b.y, 1}
+    p2 := la.Vector3f32{b.x+b.width, b.y+b.height, 1}
 
     p1t := la.matrix_mul_vector(mat, p1)
     p2t := la.matrix_mul_vector(mat, p2)
 
-    return Bounds(f64) {
+    return Bounds(f32) {
         x = p1t.x,
         y = p1t.y,
         width = p2t.x-p1t.x,
@@ -190,7 +190,7 @@ apply_matrix_to_bounds :: proc(mat: la.Matrix3f64, b: Bounds(f64)) -> Bounds(f64
     }
 }
 
-TRANSFORM_IDENTITY_F64 :: Transform(f64) {
+TRANSFORM_IDENTITY_F32 :: Transform(f32) {
     offset = {0, 0},
     scale = {1, 1},
     rotation_rad = 0,
@@ -404,7 +404,7 @@ get_aabb_corners :: proc(aabb: Bounds($T)) -> [4][2]T {
     }
 }
 
-ray_intersect_bounds :: proc(rp: [2]$T, rd: [2]T, bounds: Bounds(T)) -> (intersection_count: u8, intersections: [4]la.Vector2f64) {
+ray_intersect_bounds :: proc(rp: [2]$T, rd: [2]T, bounds: Bounds(T)) -> (intersection_count: u8, intersections: [4]la.Vector2f32) {
     corners := get_aabb_corners(bounds)
     prev := corners[len(corners)-1]
 
@@ -417,21 +417,6 @@ ray_intersect_bounds :: proc(rp: [2]$T, rd: [2]T, bounds: Bounds(T)) -> (interse
     }
 
     return intersection_count, intersections
-}
-
-@(test) 
-ray_intersect_line_segment_test :: proc(t: ^testing.T) {
-    //res, point := ray_intersect_line_segment([2]f64{-2, 0}, [2]f64{1, 0}, [2]f64{1, 6}, [2]f64{1, 2})
-    //testing.expect(t, res)
-    //testing.expect_value(t, point, [2]f64{1, 0})
-
-    //// 3x + 1 = 7x - 4
-    //// -4x = -5
-    //// x = 5/4
-    //// y = 5/4 * 3 + 1 = 19/4
-    //res, point = ray_intersect_line_segment([2]f64{0, 1}, [2]f64{1, 3}, [2]f64{0, -4}, [2]f64{4, 24})
-    //testing.expect(t, res)
-    //testing.expect_value(t, point, [2]f64{5.0/4.0, 19.0/4.0})
 }
 
 ray_intersect_line_segment :: proc(rp: [2]$T, rd: [2]T, s1: [2]T, s2: [2]T, one_way := false) -> (bool, [2]T) {

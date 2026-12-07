@@ -89,7 +89,7 @@ load_level_data_from_disk :: proc(
         appdata.linegrid = RectangleLineGrid {
             width = 1,
             height = 1,
-            transform = ut.TRANSFORM_IDENTITY_F64,
+            transform = ut.TRANSFORM_IDENTITY_F32,
         }
     }
 

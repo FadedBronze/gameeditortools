@@ -1,6 +1,9 @@
 package utils
 
 import "base:intrinsics"
+import "core:math"
+
+Mesh :: struct(V: typeid, I: typeid) { vertices: [][2]V, indices: []I }
 
 // outputs in CCW winding order
 marching_squares :: proc(
@@ -12,59 +15,60 @@ marching_squares :: proc(
     lower_than_threshold_inside: bool,
     userdata: ^UserDatatype,
     allocator := context.allocator
-) -> struct(T: typeid) { vertices: [][2]T, indices: []index_type } where intrinsics.type_is_float(T) && intrinsics.type_is_integer(index_type) {
-    mesh: Mesh(T, index_type) = {
-        vertices = make([dynamic]T, allocator),
+) -> Mesh(T, index_type) where intrinsics.type_is_float(T) && intrinsics.type_is_integer(index_type) {
+    mesh: IMesh(T, index_type) = {
+        vertices = make([dynamic][2]T, allocator),
         indices = make([dynamic]index_type),
         vertex_cache = make(map[[2]T]index_type),
     }
 
-    Mesh :: struct(U: typeid, I: typeid) {
-        vertices: [dynamic]U,
+    // internal mesh
+    IMesh :: struct(U: typeid, I: typeid) {
+        vertices: [dynamic][2]U,
         indices: [dynamic]I,
-        vertex_cache: map[[2]T]I,
+        vertex_cache: map[[2]U]I,
     }
 
-    add_segment :: proc(mesh: ^Mesh($U, $I), a: [2]U, b: [2]U) {
+    add_segment :: proc(mesh: ^IMesh($U, $I), a: [2]U, b: [2]U) {
         a_index, a_exists := mesh.vertex_cache[a]
         b_index, b_exists := mesh.vertex_cache[b]
 
         if a_exists && b_exists {
-            append(&mesh.indices, a_index)
-            append(&mesh.indices, b_index)
+            append_elem(&mesh.indices, a_index)
+            append_elem(&mesh.indices, b_index)
         } else if b_exists {
-            append(&mesh.vertices, a)
+            append_elem(&mesh.vertices, a)
             a_index := I(len(mesh.vertices)-1)
             mesh.vertex_cache[a] = a_index
 
-            append(&mesh.indices, a_index)
-            append(&mesh.indices, b_index)
+            append_elem(&mesh.indices, a_index)
+            append_elem(&mesh.indices, b_index)
         } else if a_exists {
-            append(&mesh.vertices, b)
+            append_elem(&mesh.vertices, b)
             b_index := I(len(mesh.vertices)-1)
             mesh.vertex_cache[b] = b_index
 
-            append(&mesh.indices, a_index)
-            append(&mesh.indices, b_index)
+            append_elem(&mesh.indices, a_index)
+            append_elem(&mesh.indices, b_index)
         } else {
-            append(&mesh.vertices, a)
+            append_elem(&mesh.vertices, a)
             a_index := I(len(mesh.vertices)-1)
             mesh.vertex_cache[a] = a_index
 
-            append(&mesh.vertices, b)
+            append_elem(&mesh.vertices, b)
             b_index := I(len(mesh.vertices)-1)
             mesh.vertex_cache[b] = b_index
 
-            append(&mesh.indices, a_index)
-            append(&mesh.indices, b_index)
+            append_elem(&mesh.indices, a_index)
+            append_elem(&mesh.indices, b_index)
         }
     }
     
     x_squares := math.floor(marching_area.width / target_square_size)
     y_squares := math.floor(marching_area.height / target_square_size)
 
-    square_width := marching_area / x_squares
-    square_height := marching_area / y_squares
+    square_width := marching_area.width / x_squares
+    square_height := marching_area.height / y_squares
 
     // top left corner
     corner: [2]T = {marching_area.x, marching_area.y}
@@ -121,7 +125,7 @@ marching_squares :: proc(
                 } else {
                     add_segment(&mesh, bottom, right)
                 }
-            case {.TopRight, .BottomLeft, BottomRight}, {.TopLeft}:
+            case {.TopRight, .BottomLeft, .BottomRight}, {.TopLeft}:
                 y := (threshold-top_left_level)/(bottom_left_level-top_left_level)
                 x := (threshold-top_left_level)/(top_right_level-top_left_level)
 
@@ -133,7 +137,7 @@ marching_squares :: proc(
                 } else {
                     add_segment(&mesh, top, left)
                 }
-            case {.TopLeft, .BottomLeft, BottomRight}, {.TopRight}:
+            case {.TopLeft, .BottomLeft, .BottomRight}, {.TopRight}:
                 y := (threshold-top_right_level)/(bottom_right_level-top_right_level)
                 x := (threshold-top_left_level)/(top_right_level-top_left_level)
 
@@ -189,7 +193,7 @@ marching_squares :: proc(
                 threshold_middle := implicit_fn(userdata, middle)
 
                 if cases == {.TopRight, .BottomLeft} {
-                    if threshold_middle {
+                    if (threshold_middle < threshold) ~ !lower_than_threshold_inside {
                         add_segment(&mesh, top, right)
                         add_segment(&mesh, bottom, left)
                     } else {
@@ -197,7 +201,7 @@ marching_squares :: proc(
                         add_segment(&mesh, top, left)
                     }
                 } else {
-                    if threshold_middle {
+                    if (threshold_middle < threshold) ~ !lower_than_threshold_inside {
                         add_segment(&mesh, right, top)
                         add_segment(&mesh, left, bottom)
                     } else {
@@ -217,7 +221,7 @@ marching_squares :: proc(
     }
 
     return {
-        vertices = mesh.vertices,
-        indices = mesh.indices,
+        vertices = mesh.vertices[:],
+        indices = mesh.indices[:],
     }
 }

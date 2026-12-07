@@ -8,11 +8,11 @@ import rl "vendor:raylib"
 import rlgl "vendor:raylib/rlgl"
 import "core:mem"
 
-closest_intersection :: proc(rp: la.Vector2f64, rd: la.Vector2f64, world_hitboxes: []ut.Bounds(f64), entities: []Entity, worldspace_bounds: ut.Bounds(f64)) -> la.Vector2f64 {
-    closest := la.Vector2f64{-100000000, 100000000}
+closest_intersection :: proc(rp: la.Vector2f32, rd: la.Vector2f32, world_hitboxes: []ut.Bounds(f32), entities: []Entity, worldspace_bounds: ut.Bounds(f32)) -> la.Vector2f32 {
+    closest := la.Vector2f32{-100000000, 100000000}
 
     for i in 0..<len(world_hitboxes)+len(entities)+1 {
-        bound: ut.Bounds(f64)
+        bound: ut.Bounds(f32)
         if i < len(world_hitboxes) {
             bound = world_hitboxes[i]
         } else if i < len(world_hitboxes)+len(entities) {
@@ -38,13 +38,13 @@ closest_intersection :: proc(rp: la.Vector2f64, rd: la.Vector2f64, world_hitboxe
     return closest
 }
 
-create_shadow_map :: proc(entities: []Entity, world_hitboxes: []ut.Bounds(f64), light_bounds: ut.Bounds(f64), viewport: WorldViewport2D, frame_allocator: mem.Allocator) {
+create_shadow_map :: proc(entities: []Entity, world_hitboxes: []ut.Bounds(f32), light_bounds: ut.Bounds(f32), viewport: WorldViewport2D, frame_allocator: mem.Allocator) {
     mat := get_viewport_matrix_without_offset(viewport)
     inv_mat := la.inverse(mat)
 
-    angles := make([dynamic]f64, allocator = frame_allocator)
+    angles := make([dynamic]f32, allocator = frame_allocator)
     
-    granularity := 2*math.PI/2048
+    granularity: f32 = 2*math.PI/2048
 
     for entity, i in entities {
         if .Something in entity.flags && .LightSource in entity.flags {
@@ -91,13 +91,13 @@ create_shadow_map :: proc(entities: []Entity, world_hitboxes: []ut.Bounds(f64), 
         if .Something in entity.flags && .LightSource in entity.flags {
             light_source := entity.transform.offset
 
-            prev := la.Vector2f64{0, 0}
+            prev := la.Vector2f32{0, 0}
             first := true
-            first_closest := la.Vector2f64{0, 0}
+            first_closest := la.Vector2f32{0, 0}
 
             for angle in angles {
                 if !first {
-                    rd := la.Vector2f64{math.cos(angle), math.sin(angle)}
+                    rd := la.Vector2f32{math.cos(angle), math.sin(angle)}
 
                     closest := closest_intersection(light_source, rd, world_hitboxes, entities, light_bounds)
 
@@ -109,7 +109,7 @@ create_shadow_map :: proc(entities: []Entity, world_hitboxes: []ut.Bounds(f64), 
                     prev = closest
                 } else {
                     angle := angles[len(angles)-1]
-                    rd := la.Vector2f64{math.cos(angle), math.sin(angle)}
+                    rd := la.Vector2f32{math.cos(angle), math.sin(angle)}
                     prev = closest_intersection(light_source, rd, world_hitboxes, entities, light_bounds)
                     first = false
                 }
