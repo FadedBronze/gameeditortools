@@ -282,11 +282,26 @@ WorldMesh :: struct {
 }
 
 find_chunks_within_bounds :: proc(world: ^WorldMesh, bounds: ut.Bounds(f32)) -> ut.Bounds(i32) {
-    unimplemented()
+    chunks_x := math.floor(bounds.x / world.chunk_size.x)
+    chunks_width := math.ceil(bounds.width / world.chunk_size.x)
+    chunks_y := math.floor(bounds.y / world.chunk_size.y)
+    chunks_height := math.ceil(bounds.height / world.chunk_size.y)
+
+    return ut.Bounds(i32) {
+        x = i32(chunks_x),
+        y = i32(chunks_y),
+        width = i32(chunks_width),
+        height = i32(chunks_height)
+    }
 }
 
 // if part of a chunk is within `preload_chunks_within_distance` of a viewport edge it will also get loaded
-load_chunks_around_viewport :: proc(world: ^WorldMesh, viewport: WorldViewport2D, preload_chunks_within_distance: f32, init_allocator := context.allocator) {
+load_chunks_around_viewport :: proc(
+    world: ^WorldMesh, 
+    viewport: WorldViewport2D, 
+    preload_chunks_within_distance: f32, 
+    init_allocator := context.allocator
+) {
     mat := get_viewport_matrix(viewport)
     inv_mat := la.inverse(mat)
     preload_chunks_within_distance := f32(preload_chunks_within_distance)
