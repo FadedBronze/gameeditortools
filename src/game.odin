@@ -234,7 +234,7 @@ AppData :: struct {
     // used to reference assets
     selected_path: string,
 
-    perlin_noise: PerlinNoiseWorld,
+    world_mesh: WorldMesh,
 }
 
 ReplayFlags :: enum { 
@@ -552,7 +552,7 @@ update :: proc(appdata: ^AppData, delta: f32) {
                 }
             }
 
-            if hit, normal, depth := perlin_world_collision_against_bounds(appdata.perlin_noise, box); hit {
+            if hit, normal, depth := perlin_world_collision_against_bounds(appdata.world_mesh.noise, box); hit {
                 entity.transform.offset -= normal * depth
 
                 vel_mag := la.length(entity.velocity)
@@ -624,6 +624,8 @@ update :: proc(appdata: ^AppData, delta: f32) {
     appdata.control.actions = .DoNothing
 
     appdata.viewports[appdata.game_viewport].camera_position = follow_player(&appdata.camera_follow, appdata, appdata.delta_time)
+
+    load_chunks_around_viewport(&appdata.world_mesh, appdata.viewports[appdata.game_viewport], appdata.init_mem_alloc)
 
     mem.arena_free_all(&appdata.frame_allocator)
     // frame incremented after
@@ -758,14 +760,25 @@ render_outside_clipping_rect :: proc(appdata: ^AppData, viewport: ^WorldViewport
     update_shadow_map(appdata, viewport)
 }
 
-render_worldspace_point :: proc(viewport: WorldViewport2D, point: la.Vector2f32, radius: f32, color: ut.Color) {
+render_worldspace_point :: proc(viewport: WorldViewport2D, point: [2]f32, radius: f32, color: ut.Color) {
+    point := ut.apply_matrix_to_point(get_viewport_matrix(viewport), point)
     rl.DrawCircleV(auto_cast point, auto_cast radius, auto_cast color)
+}
+
+render_worldspace_line :: proc(viewport: WorldViewport2D, a: [2]f32, b: [2]f32, thickness: f32, color: ut.Color) {
+    mat := get_viewport_matrix(viewport)
+    a := ut.apply_matrix_to_point(mat, a)
+    b := ut.apply_matrix_to_point(mat, b)
+    rl.DrawLineEx(a, b, thickness, auto_cast color)
 }
 
 render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.ViewportIndex) {
     appdata: ^AppData = cast(^AppData)appdata
+
     viewport := &appdata.viewports[id]
-    viewport.screen_rect = ut.bounds_to_bounds(f32, screen_rect)
+    viewport_mat :=  get_viewport_matrix(viewport^)
+    viewport.screen_rect = screen_rect
+    viewport.screen_rect_worldspace = ut.apply_matrix_to_bounds(la.inverse(viewport_mat), viewport.screen_rect)
 
     rl.DrawRectangleRec(transmute(rl.Rectangle)screen_rect, rl.WHITE)
     within := ut.position_within_bounds(rl.GetMousePosition(), screen_rect)
@@ -783,7 +796,7 @@ render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.Viewpo
     }
 
     // render tiles
-    mat := ut.create_matrix_from_transform(appdata.linegrid.transform) * get_viewport_matrix(viewport^)
+    mat := ut.create_matrix_from_transform(appdata.linegrid.transform) * viewport_mat
     b := appdata.grid.bounds
 
     if within {
@@ -810,7 +823,6 @@ render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.Viewpo
     }
 
     // entities
-    viewport_mat := get_viewport_matrix(viewport^)
     for i in 0..<appdata.entities_count {
         entity: ^Entity = &appdata.entities[i]
 
@@ -924,10 +936,16 @@ render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.Viewpo
     if .ShowRaycasterIntersectionTest in viewport.flags {
         draw_raycaster_intersection_test(appdata, id)
     }
+
+    if .RenderChunkBorders in viewport.flags {
+        render_chunk_boundraries(&appdata.world_mesh, viewport^, appdata.viewports[appdata.game_viewport], ut.MAGENTA, ut.YELLOW)
+    }
     
-    render_perlin_noise(&appdata.perlin_noise, viewport^)
+    //render_perlin_noise(&appdata.world_mesh.noise, viewport^)
 
     render_shadow_map(appdata, viewport^)
+    
+    render_world_mesh(&appdata.world_mesh, viewport^, ut.ORANGE)
 }
 
 update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D) {
@@ -1079,13 +1097,13 @@ init_app :: proc(appdata: ^AppData, allocator: mem.Allocator) {
 
     init_fileviewer_data_with_cwd(&appdata.fileviewer, appdata.init_mem_alloc, appdata.frame_mem_alloc)
 
-    appdata.perlin_noise = PerlinNoiseWorld {
-        frequency = 0.1,
+    appdata.world_mesh = create_world_mesh({20, 20}, PerlinNoiseWorld {
+        frequency = 0.07,
         seed = 138,
         threshold = 0.5,
-        origin_offset = {0, 0},
+        origin_offset = {0.0, 0.0},
         shader = rl.LoadShader("shader.vert", "shader.frag"),
-    }
+    }, appdata.init_mem_alloc)
 
     appdata.control.load_level = "perlin"
     load_level_data_from_disk(appdata, appdata.control.load_level, appdata.frame_mem_alloc, appdata.init_mem_alloc)

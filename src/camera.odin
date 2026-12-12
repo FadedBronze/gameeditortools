@@ -14,16 +14,19 @@ ViewportFlags :: bit_set[enum {
     RenderGrid,
     RenderCornerShadows,
     ShowRaycasterIntersectionTest,
+    RenderChunkBorders,
 }]
 
 WorldViewport2D :: struct {
     flags: ViewportFlags "dropdown",
     world_to_screenspace_scale: f32 "text", 
     screen_rect: ut.Bounds(f32),
+    screen_rect_worldspace: ut.Bounds(f32),
     camera_position: la.Vector2f32 "text",
     camera_scale: la.Vector2f32 "text",
     camera_rotation: f32 "slider min(0) max(6.283)",
     shadow_map_texture: rl.RenderTexture2D,
+    load_chunks_within_distance: f32 "text",
 }
 
 drag_camera :: proc(appdata: ^AppData, index: editorui.ViewportIndex) {

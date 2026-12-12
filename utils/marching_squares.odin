@@ -2,6 +2,7 @@ package utils
 
 import "base:intrinsics"
 import "core:math"
+import "core:fmt"
 
 Mesh :: struct(V: typeid, I: typeid) { vertices: [][2]V, indices: []I }
 
@@ -14,12 +15,13 @@ marching_squares :: proc(
     threshold: T,
     lower_than_threshold_inside: bool,
     userdata: ^UserDatatype,
-    allocator := context.allocator
+    allocator := context.allocator,
+    temp_allocator := context.temp_allocator,
 ) -> Mesh(T, index_type) where intrinsics.type_is_float(T) && intrinsics.type_is_integer(index_type) {
     mesh: IMesh(T, index_type) = {
         vertices = make([dynamic][2]T, allocator),
-        indices = make([dynamic]index_type),
-        vertex_cache = make(map[[2]T]index_type),
+        indices = make([dynamic]index_type, allocator),
+        vertex_cache = make(map[[2]T]index_type, temp_allocator),
     }
 
     // internal mesh
@@ -64,17 +66,16 @@ marching_squares :: proc(
         }
     }
     
-    x_squares := math.floor(marching_area.width / target_square_size)
-    y_squares := math.floor(marching_area.height / target_square_size)
+    x_squares: f32 = math.floor(marching_area.width / target_square_size)
+    y_squares: f32 = math.floor(marching_area.height / target_square_size)
 
-    square_width := marching_area.width / x_squares
-    square_height := marching_area.height / y_squares
+    square_width := marching_area.width / f32(x_squares)
+    square_height := marching_area.height / f32(y_squares)
 
-    // top left corner
-    corner: [2]T = {marching_area.x, marching_area.y}
+    for x in 0..<x_squares {
+        for y in 0..<y_squares {
+            corner: [2]f32 = {marching_area.x+square_width*x, marching_area.y+square_height*y}
 
-    for corner.x < marching_area.width {
-        for corner.y < marching_area.height {
             top_left := corner
             top_left_level := implicit_fn(userdata, top_left)
 
@@ -159,9 +160,9 @@ marching_squares :: proc(
                 top := x2 * (top_right - top_left) + top_left
 
                 if cases == {.TopLeft, .BottomLeft} {
-                    add_segment(&mesh, bottom, top)
-                } else {
                     add_segment(&mesh, top, bottom)
+                } else {
+                    add_segment(&mesh, bottom, top)
                 }
             case {.TopLeft, .TopRight}, {.BottomLeft, .BottomRight}:
                 y1 := (threshold-top_right_level)/(bottom_right_level-top_right_level)
@@ -214,10 +215,7 @@ marching_squares :: proc(
             case {.TopLeft, .TopRight, .BottomLeft, .BottomRight}, {}:
                 // no segments pass through here
             }
-
-            corner.y += square_height
         }
-        corner.x += square_width
     }
 
     return {

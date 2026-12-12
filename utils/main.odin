@@ -18,6 +18,9 @@ RED :: Color { 255, 0, 0, 255 }
 BLUE :: Color { 0, 0, 255, 255 }
 GREEN :: Color { 0, 255, 125, 255 }
 ORANGE :: Color { 255, 125, 0, 255 }
+PINK :: Color{ 255, 109, 194, 255 }
+MAGENTA :: Color { 255, 0, 255, 255 }
+YELLOW :: Color { 255, 255, 0, 255 }
 TRANSPARENT := Color { 0, 0, 0, 0 }
 
 concatenate :: proc(buf: []u8, strs: ..string) -> string {

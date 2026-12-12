@@ -40,6 +40,7 @@ super_panel :: proc(
     }
     
     if .Replays in appdata.editor_settings.open_views && view_placements[.Replays] == placement {
+        // howdy there partner
         label := "Replay"
 
         // used for replay info UI
