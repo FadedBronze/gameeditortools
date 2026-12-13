@@ -78,14 +78,24 @@ sample_perlin_noise :: proc(seed: u32, position: la.Vector2f32) -> f32 {
 PerlinNoiseWorld :: struct {
     seed: u32,
     origin_offset: la.Vector2f32,
-    frequency: f32,
-    // for collisions and rendering
-    threshold: f32,
     shader: rl.Shader,
+    threshold: f32,
 }
 
-sample_noise :: proc(noise: PerlinNoiseWorld, position: la.Vector2f32) -> bool {
-    return sample_perlin_noise(noise.seed, (position+noise.origin_offset)*noise.frequency) < noise.threshold
+sample_noise :: proc(noise: ^PerlinNoiseWorld, position: la.Vector2f32) -> f32 {
+    //0.0034
+    result: f32 = sample_perlin_noise(noise.seed, (position+noise.origin_offset)*0.07)
+    add := sample_perlin_noise(noise.seed, (position+noise.origin_offset)*0.024)
+    add2 := sample_perlin_noise(noise.seed, (position+noise.origin_offset)*0.0034)
+
+    result = min(1, result + 0.10*add)
+    result = min(1, result + add2*add2*add2*add2*add2)
+
+    return result
+}
+
+sample_noise_under_threshold :: proc(noise: ^PerlinNoiseWorld, position: [2]f32) -> bool {
+    return sample_noise(noise, position) < noise.threshold
 }
 
 perlin_world_collision_against_bounds :: proc(
@@ -95,16 +105,18 @@ perlin_world_collision_against_bounds :: proc(
     y_offset: f32 = 0
     x_offset: f32 = 0
 
-    bottom_left_sample := sample_noise(noise, {bounds.x, bounds.y+bounds.height})
-    bottom_right_sample := sample_noise(noise, {bounds.x+bounds.width, bounds.y+bounds.height})
+    noise := noise
+
+    bottom_left_sample := sample_noise_under_threshold(&noise, {bounds.x, bounds.y+bounds.height})
+    bottom_right_sample := sample_noise_under_threshold(&noise, {bounds.x+bounds.width, bounds.y+bounds.height})
 
     collided = false
     increment: f32 = 0.01
     depth = 1000000
 
     for bottom_left_sample || bottom_right_sample {
-        bottom_left_sample = sample_noise(noise, {bounds.x, bounds.y+bounds.height-y_offset})
-        bottom_right_sample = sample_noise(noise, {bounds.x+bounds.width, bounds.y+bounds.height-y_offset})
+        bottom_left_sample = sample_noise_under_threshold(&noise, {bounds.x, bounds.y+bounds.height-y_offset})
+        bottom_right_sample = sample_noise_under_threshold(&noise, {bounds.x+bounds.width, bounds.y+bounds.height-y_offset})
         y_offset += increment
     }
 
@@ -116,12 +128,12 @@ perlin_world_collision_against_bounds :: proc(
 
     y_offset = 0
 
-    top_left_sample := sample_noise(noise, {bounds.x, bounds.y})
-    top_right_sample := sample_noise(noise, {bounds.x+bounds.width, bounds.y})
+    top_left_sample := sample_noise_under_threshold(&noise, {bounds.x, bounds.y})
+    top_right_sample := sample_noise_under_threshold(&noise, {bounds.x+bounds.width, bounds.y})
 
     for top_left_sample || top_right_sample {
-        top_left_sample = sample_noise(noise, {bounds.x, bounds.y+y_offset})
-        top_right_sample = sample_noise(noise, {bounds.x+bounds.width, bounds.y+y_offset})
+        top_left_sample = sample_noise_under_threshold(&noise, {bounds.x, bounds.y+y_offset})
+        top_right_sample = sample_noise_under_threshold(&noise, {bounds.x+bounds.width, bounds.y+y_offset})
         y_offset += increment
     }
 
@@ -133,12 +145,12 @@ perlin_world_collision_against_bounds :: proc(
 
     y_offset = 0
     
-    top_left_sample = sample_noise(noise, {bounds.x, bounds.y})
-    bottom_left_sample = sample_noise(noise, {bounds.x, bounds.y+bounds.height})
+    top_left_sample = sample_noise_under_threshold(&noise, {bounds.x, bounds.y})
+    bottom_left_sample = sample_noise_under_threshold(&noise, {bounds.x, bounds.y+bounds.height})
     
     for top_left_sample || bottom_left_sample {
-        top_left_sample = sample_noise(noise, {bounds.x+x_offset, bounds.y})
-        bottom_left_sample = sample_noise(noise, {bounds.x+x_offset, bounds.y+bounds.height})
+        top_left_sample = sample_noise_under_threshold(&noise, {bounds.x+x_offset, bounds.y})
+        bottom_left_sample = sample_noise_under_threshold(&noise, {bounds.x+x_offset, bounds.y+bounds.height})
         x_offset += increment
     }
 
@@ -150,12 +162,12 @@ perlin_world_collision_against_bounds :: proc(
 
     x_offset = 0
     
-    bottom_right_sample = sample_noise(noise, {bounds.x+bounds.width, bounds.y+bounds.height})
-    top_right_sample = sample_noise(noise, {bounds.x+bounds.width, bounds.y})
+    bottom_right_sample = sample_noise_under_threshold(&noise, {bounds.x+bounds.width, bounds.y+bounds.height})
+    top_right_sample = sample_noise_under_threshold(&noise, {bounds.x+bounds.width, bounds.y})
     
     for top_right_sample || bottom_right_sample {
-        top_right_sample = sample_noise(noise, {bounds.x+bounds.width-x_offset, bounds.y})
-        bottom_right_sample = sample_noise(noise, {bounds.x+bounds.width-x_offset, bounds.y+bounds.height})
+        top_right_sample = sample_noise_under_threshold(&noise, {bounds.x+bounds.width-x_offset, bounds.y})
+        bottom_right_sample = sample_noise_under_threshold(&noise, {bounds.x+bounds.width-x_offset, bounds.y+bounds.height})
         x_offset += increment
     }
 
@@ -170,47 +182,29 @@ perlin_world_collision_against_bounds :: proc(
     return collided, normal, depth
 }
 
-render_perlin_noise_cpu :: proc(noise: PerlinNoiseWorld, viewport: WorldViewport2D) {
-    inv_mat := la.inverse(get_viewport_matrix(viewport))
-
-    for x in viewport.screen_rect.x..<viewport.screen_rect.x+viewport.screen_rect.width {
-        for y in viewport.screen_rect.y..<viewport.screen_rect.y+viewport.screen_rect.height {
-            // lags otherwise
-            if i32(x) % 40 != 0 || i32(y) % 40 != 0 {
-                continue
-            }
-
-            sample_pos := ut.apply_matrix_to_point(inv_mat, {x, y})+noise.origin_offset
-
-            if sample_perlin_noise(noise.seed, sample_pos * noise.frequency) < noise.threshold {
-                rl.DrawCircle(auto_cast x, auto_cast y, 2.5, rl.RED)
-            }
-        }
-    }
-}
-
 Vertex :: struct {
     position: [2]f32,
 }
 
 import "core:fmt"
 
-render_perlin_noise :: proc(noise: ^PerlinNoiseWorld, viewport: WorldViewport2D) {
+render_perlin_noise :: proc(seed: u32, frequency: f32, threshold: f32, shader: rl.Shader, viewport: WorldViewport2D) {
     inv_mat := la.inverse(get_viewport_matrix(viewport))
     screen_rect := viewport.screen_rect
 
-    perlinSeedLoc := rl.GetShaderLocation(noise.shader, "perlinSeed")
-    thresholdLoc := rl.GetShaderLocation(noise.shader, "threshold")
-    frequencyLoc := rl.GetShaderLocation(noise.shader, "frequency")
+    perlinSeedLoc := rl.GetShaderLocation(shader, "perlinSeed")
+    thresholdLoc := rl.GetShaderLocation(shader, "threshold")
+    frequencyLoc := rl.GetShaderLocation(shader, "frequency")
 
-    threshold := f32(noise.threshold)
-    frequency := f32(noise.frequency)
+    threshold := threshold
+    frequency := frequency
+    seed := seed
 
-    rl.BeginShaderMode(noise.shader)
+    rl.BeginShaderMode(shader)
 
-    rl.SetShaderValue(noise.shader, perlinSeedLoc, &noise.seed, auto_cast 8)
-    rl.SetShaderValue(noise.shader, thresholdLoc, &threshold, .FLOAT)
-    rl.SetShaderValue(noise.shader, frequencyLoc, &frequency, .FLOAT)
+    rl.SetShaderValue(shader, perlinSeedLoc, &seed, auto_cast 8)
+    rl.SetShaderValue(shader, thresholdLoc, &threshold, .FLOAT)
+    rl.SetShaderValue(shader, frequencyLoc, &frequency, .FLOAT)
 
     rlgl.Begin(rlgl.QUADS)
 
@@ -408,10 +402,7 @@ load_chunks_around_viewport :: proc(
             } else {
                 mesh := ut.marching_squares(
                     index_type = u32, 
-                    implicit_fn = proc(userdata: ^PerlinNoiseWorld, position: [2]f32) -> f32 {
-                        noise := userdata
-                        return sample_perlin_noise(noise.seed, (position+noise.origin_offset)*noise.frequency)
-                    }, 
+                    implicit_fn = sample_noise, 
                     marching_area = chunk_area, 
                     target_square_size = 1,
                     threshold = world.noise.threshold,
@@ -431,6 +422,6 @@ load_chunks_around_viewport :: proc(
         }
     }
 
-    //fmt.println(len(world.chunks))
+    fmt.println(len(world.chunks))
 }
 

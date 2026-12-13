@@ -1098,7 +1098,6 @@ init_app :: proc(appdata: ^AppData, allocator: mem.Allocator) {
     init_fileviewer_data_with_cwd(&appdata.fileviewer, appdata.init_mem_alloc, appdata.frame_mem_alloc)
 
     appdata.world_mesh = create_world_mesh({20, 20}, PerlinNoiseWorld {
-        frequency = 0.07,
         seed = 138,
         threshold = 0.5,
         origin_offset = {0.0, 0.0},
@@ -1108,6 +1107,8 @@ init_app :: proc(appdata: ^AppData, allocator: mem.Allocator) {
     appdata.control.load_level = "perlin"
     load_level_data_from_disk(appdata, appdata.control.load_level, appdata.frame_mem_alloc, appdata.init_mem_alloc)
 }
+
+frequencies: [2]f32 = {0.07, 0.0034}
 
 exit_app :: proc(appdata: ^AppData) { 
     if .SaveLevel in appdata.control.on_exit {
