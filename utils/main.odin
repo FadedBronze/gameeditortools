@@ -412,7 +412,7 @@ ray_intersect_bounds :: proc(rp: [2]$T, rd: [2]T, bounds: Bounds(T)) -> (interse
     prev := corners[len(corners)-1]
 
     for i in 0..<len(corners) {
-        if ok, point := ray_intersect_line_segment(rp, rd, prev, corners[i], one_way = true); ok {
+        if ok, point := ray_intersect_line_segment(rp, rd, prev, corners[i]); ok {
             intersections[intersection_count] = point
             intersection_count += 1
         }
@@ -422,7 +422,7 @@ ray_intersect_bounds :: proc(rp: [2]$T, rd: [2]T, bounds: Bounds(T)) -> (interse
     return intersection_count, intersections
 }
 
-ray_intersect_line_segment :: proc(rp: [2]$T, rd: [2]T, s1: [2]T, s2: [2]T, one_way := false) -> (bool, [2]T) {
+ray_intersect_line_segment :: proc(rp: [2]$T, rd: [2]T, s1: [2]T, s2: [2]T) -> (bool, [2]T) {
     // both vertical lines
     if s2.x == s1.x && rd.x == 0 {
         return false, {0, 0}
@@ -469,10 +469,6 @@ ray_intersect_line_segment :: proc(rp: [2]$T, rd: [2]T, s1: [2]T, s2: [2]T, one_
     }
 
     y := m2 * (x - s1.x) + s1.y
-
-    //if one_way && (x - s1.x) < 0 {
-    //    return false, {0, 0}
-    //}
 
     return true, {x, y}
 }

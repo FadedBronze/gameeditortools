@@ -276,7 +276,7 @@ WorldMesh :: struct {
     noise: PerlinNoiseWorld,
 }
 
-render_chunk_boundraries :: proc(world_mesh: ^WorldMesh, viewport: WorldViewport2D, game_viewport: WorldViewport2D, within_view_color: ut.Color, loaded_color: ut.Color) {
+render_chunk_boundraries :: proc(world_mesh: WorldMesh, viewport: WorldViewport2D, game_viewport: WorldViewport2D, within_view_color: ut.Color, loaded_color: ut.Color) {
     chunks_in_view_bounds := find_chunks_within_bounds(world_mesh, game_viewport.screen_rect_worldspace)
 
     viewport_mat := get_viewport_matrix(viewport)
@@ -300,7 +300,7 @@ chunk_position_to_worldspace :: proc(world_mesh: ^WorldMesh, position: [2]i32) -
     return { f32(position.x) * world_mesh.chunk_size.x, f32(position.y) * world_mesh.chunk_size.y }
 } 
 
-render_world_mesh :: proc(world_mesh: ^WorldMesh, viewport: WorldViewport2D, color: ut.Color) {
+render_world_mesh :: proc(world_mesh: WorldMesh, viewport: WorldViewport2D, color: ut.Color) {
     chunk_bounds := find_chunks_within_bounds(world_mesh, viewport.screen_rect_worldspace)
     viewport_mat := get_viewport_matrix(viewport)
 
@@ -345,7 +345,7 @@ create_world_mesh :: proc(chunk_size: [2]f32, noise: PerlinNoiseWorld, allocator
     }
 }
 
-find_chunks_within_bounds :: proc(world: ^WorldMesh, bounds: ut.Bounds(f32)) -> ut.Bounds(i32) {
+find_chunks_within_bounds :: proc(world: WorldMesh, bounds: ut.Bounds(f32)) -> ut.Bounds(i32) {
     chunks_x := math.floor(bounds.x / world.chunk_size.x)-1
     chunks_width := math.floor(bounds.width / world.chunk_size.x)+3
     chunks_y := math.floor(bounds.y / world.chunk_size.y)-1
@@ -359,7 +359,7 @@ find_chunks_within_bounds :: proc(world: ^WorldMesh, bounds: ut.Bounds(f32)) -> 
     }
 }
 
-get_chunk_area :: proc(world: ^WorldMesh, position: [2]i32) -> ut.Bounds(f32) {
+get_chunk_area :: proc(world: WorldMesh, position: [2]i32) -> ut.Bounds(f32) {
     chunk_area: ut.Bounds(f32) = {
         x = f32(position.x) * world.chunk_size.x,
         y = f32(position.y) * world.chunk_size.y,
@@ -388,18 +388,19 @@ load_chunks_around_viewport :: proc(
     viewport: WorldViewport2D, 
     init_allocator := context.allocator
 ) {
-    chunks := find_chunks_within_bounds(world, get_chunk_loading_area(viewport))
+    chunks := find_chunks_within_bounds(world^, get_chunk_loading_area(viewport))
 
     assert(world.chunk_size.x != 0)
     assert(world.chunk_size.y != 0)
 
     for x in chunks.x..<chunks.x+chunks.width {
         for y in chunks.y..<chunks.y+chunks.height {
-            chunk_area := get_chunk_area(world, {x, y})
+            chunk_area := get_chunk_area(world^, {x, y})
 
             if _, exists := world.chunk_map[{x, y}]; exists {
                 continue
             } else {
+
                 mesh := ut.marching_squares(
                     index_type = u32, 
                     implicit_fn = sample_noise, 

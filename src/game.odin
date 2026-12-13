@@ -1,5 +1,6 @@
 package main
 
+import "core:dynlib"
 import "core:math/rand"
 import "core:fmt"
 import "core:mem"
@@ -753,11 +754,36 @@ draw_raycaster_intersection_test :: proc(appdata: ^AppData, index: editorui.View
         }
 
         rl.DrawLine(i32(mouse_pos.x), i32(mouse_pos.y), i32(screen_player.x), i32(screen_player.y), auto_cast rl.RED)
+
+        chunk_bounds := find_chunks_within_bounds(appdata.world_mesh, appdata.viewports[appdata.game_viewport].screen_rect_worldspace)
+
+        closest: [2]f32 = {0, 0}
+        closest_distance: f32 = 10000000
+
+        for x in chunk_bounds.x..<chunk_bounds.x+chunk_bounds.width {
+            for y in chunk_bounds.y..<chunk_bounds.y+chunk_bounds.height {
+                if chunk, ok := appdata.world_mesh.chunk_map[{x, y}]; ok {
+                    rp := player.transform.offset
+                    rd := la.normalize(world_mouse-player.transform.offset)
+
+                    point, distance := closest_intersection_with_line_segment(chunk.vertices, chunk.indices, rp, rd)
+
+                    if distance < closest_distance {
+                        closest_distance = distance
+                        closest = point
+                    }
+                }
+            }
+        }
+
+        rl.DrawCircleV(ut.apply_matrix_to_point(viewport_mat, closest), 20, rl.ORANGE)
     }
 }
 
 render_outside_clipping_rect :: proc(appdata: ^AppData, viewport: ^WorldViewport2D) {
-    update_shadow_map(appdata, viewport)
+    if .RenderShadows in viewport.flags {
+        update_shadow_map(appdata, viewport, appdata.frame_mem_alloc)
+    }
 }
 
 render_worldspace_point :: proc(viewport: WorldViewport2D, point: [2]f32, radius: f32, color: ut.Color) {
@@ -938,17 +964,19 @@ render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.Viewpo
     }
 
     if .RenderChunkBorders in viewport.flags {
-        render_chunk_boundraries(&appdata.world_mesh, viewport^, appdata.viewports[appdata.game_viewport], ut.MAGENTA, ut.YELLOW)
+        render_chunk_boundraries(appdata.world_mesh, viewport^, appdata.viewports[appdata.game_viewport], ut.MAGENTA, ut.YELLOW)
     }
     
     //render_perlin_noise(&appdata.world_mesh.noise, viewport^)
 
-    render_shadow_map(appdata, viewport^)
+    if .RenderShadows in viewport.flags {
+        render_shadow_map(appdata, viewport^)
+    }
     
-    render_world_mesh(&appdata.world_mesh, viewport^, ut.ORANGE)
+    render_world_mesh(appdata.world_mesh, viewport^, ut.ORANGE)
 }
 
-update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D) {
+update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D, frame_allocator: mem.Allocator) {
     mouse_pos := rl.GetMousePosition()
 
     viewport_mat := get_viewport_matrix(viewport^)
@@ -958,6 +986,14 @@ update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D) {
     for entity, i in appdata.entities {
         if .Something in entity.flags && .PlayerControl in entity.flags {
             player = i
+        }
+    }
+
+    light_sources_buf: [dynamic][2]f32 = make([dynamic][2]f32, frame_allocator)
+
+    for entities in appdata.entities[0:appdata.entities_count] {
+        if .LightSource in entities.flags && .Something in entities.flags {
+            append(&light_sources_buf, entities.transform.offset)
         }
     }
 
@@ -971,9 +1007,11 @@ update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D) {
             viewport.shadow_map_texture = rl.LoadRenderTexture(auto_cast viewport.screen_rect.width, auto_cast viewport.screen_rect.height)
         }
 
-        create_shadow_map(appdata.entities[0:appdata.entities_count], appdata.computed_simplified_collision_hitboxes, ut.Bounds(f32) {
-            -150, -150, 300, 300
-        }, viewport^, appdata.frame_mem_alloc)
+        create_shadow_map_from_mesh(viewport^, appdata.viewports[appdata.game_viewport], appdata.world_mesh, light_sources_buf[:], frame_allocator)
+
+        //create_shadow_map(appdata.entities[0:appdata.entities_count], appdata.computed_simplified_collision_hitboxes, ut.Bounds(f32) {
+        //    -150, -150, 300, 300
+        //}, viewport^, appdata.frame_mem_alloc)
     }
 }
 
@@ -1097,7 +1135,7 @@ init_app :: proc(appdata: ^AppData, allocator: mem.Allocator) {
 
     init_fileviewer_data_with_cwd(&appdata.fileviewer, appdata.init_mem_alloc, appdata.frame_mem_alloc)
 
-    appdata.world_mesh = create_world_mesh({20, 20}, PerlinNoiseWorld {
+    appdata.world_mesh = create_world_mesh({40, 40}, PerlinNoiseWorld {
         seed = 138,
         threshold = 0.5,
         origin_offset = {0.0, 0.0},

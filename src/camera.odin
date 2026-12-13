@@ -15,6 +15,7 @@ ViewportFlags :: bit_set[enum {
     RenderCornerShadows,
     ShowRaycasterIntersectionTest,
     RenderChunkBorders,
+    RenderShadows,
 }]
 
 WorldViewport2D :: struct {
