@@ -7,6 +7,7 @@ import "core:math"
 import rl "vendor:raylib"
 import rlgl "vendor:raylib/rlgl"
 import "core:mem"
+import "core:math/rand"
 
 closest_intersection :: proc(rp: la.Vector2f32, rd: la.Vector2f32, world_hitboxes: []ut.Bounds(f32), entities: []Entity, worldspace_bounds: ut.Bounds(f32)) -> la.Vector2f32 {
     closest := la.Vector2f32{-100000000, 100000000}
@@ -77,20 +78,25 @@ scan_and_paint_recurse :: proc(
     chunk_bounds: ut.Bounds(i32),
     mat: la.Matrix3x3f32,
     depth: int,
+    subdivisions: int,
 ) {
-    if depth <= 0 {
-        return
-    }
+    assert(depth > 0, "depth should be greater than 0")
 
-    angle: f32 = angle_start
+    angle: f32 = angle_start-increment
     prev_point_screenspace: [2]f32 = {0, 0}
     prev_distance: f32 = 1e7
     light_source_screenspace := ut.apply_matrix_to_point(mat, light_source)
 
+    rand.reset(auto_cast transmute(u32)angle)
+    color := ut.random_rgb_color()
+
+    angle_end := angle_end + increment
+
     for angle < angle_end {
+
         dir := [2]f32{math.cos_f32(angle), math.sin_f32(angle)}
-        closest_point: [2]f32 = {0, 0}
         distance: f32 = 1e7
+        closest_point: [2]f32 = light_source + dir*distance
 
         for x in chunk_bounds.x..<chunk_bounds.x+chunk_bounds.width {
             for y in chunk_bounds.y..<chunk_bounds.y+chunk_bounds.height {
@@ -98,53 +104,33 @@ scan_and_paint_recurse :: proc(
                     closest_point_in_chunk, distance_in_chunk := closest_intersection_with_line_segment(chunk.vertices, chunk.indices, light_source, dir)
                     if distance_in_chunk < distance {
                         distance = distance_in_chunk
-                        closest_point = closest_point_in_chunk
+                        closest_point = light_source + dir*distance
                     }
                 }
             }
         }
 
-        if distance >= 1e7 {
-            angle += increment
-            continue
+        subdividing := abs(prev_distance-distance) > concerning_delta && depth > 1
+
+        if subdividing {
+            new_increment := increment/f32(subdivisions)
+            scan_and_paint_recurse(angle-increment, angle, new_increment, concerning_delta, light_source, world_mesh, chunk_bounds, mat, depth-1, subdivisions)
+        }
+        
+        closest_point_screenspace := ut.apply_matrix_to_point(mat, closest_point)
+
+        if !subdividing && prev_point_screenspace != {0, 0} {
+            rl.DrawTriangle(
+                auto_cast light_source_screenspace, 
+                auto_cast prev_point_screenspace, 
+                auto_cast closest_point_screenspace, 
+                auto_cast ut.blend_two_colors(ut.TRANSPARENT, ut.TRANSPARENT, 0.4),
+            )
         }
 
-        if abs(prev_distance-distance) > concerning_delta {
-            scan_and_paint_recurse(angle-increment, angle, increment/3, concerning_delta, light_source, world_mesh, chunk_bounds, mat, depth-1)
-
-            closest_point_screenspace := ut.apply_matrix_to_point(mat, closest_point)
-
-            if depth-1 <= 0 && prev_point_screenspace != {0, 0} {
-                rl.DrawTriangle(
-                    auto_cast light_source_screenspace, 
-                    auto_cast prev_point_screenspace, 
-                    auto_cast closest_point_screenspace, 
-                    rl.BLANK
-                )
-            }
-
-            angle += increment
-            prev_point_screenspace = closest_point_screenspace
-            prev_distance = distance
-        } else {
-            closest_point_screenspace := ut.apply_matrix_to_point(mat, closest_point)
-
-            if prev_point_screenspace != {0, 0} {
-                // do drawing here
-                rl.DrawTriangle(
-                    auto_cast light_source_screenspace, 
-                    auto_cast prev_point_screenspace, 
-                    auto_cast closest_point_screenspace, 
-                    rl.BLANK
-                )
-
-                //rl.DrawCircleV(closest_point_screenspace, 20, rl.RED)
-            }
-
-            angle += increment
-            prev_point_screenspace = closest_point_screenspace
-            prev_distance = distance
-        }
+        angle += increment
+        prev_distance = distance
+        prev_point_screenspace = closest_point_screenspace
     }
 }
 
@@ -165,14 +151,15 @@ create_shadow_map_from_mesh :: proc(
     rlgl.SetBlendFactors(rlgl.ONE, rlgl.ZERO, rlgl.FUNC_ADD);
 
     // maybe theres a way to calculate a good value for this
-    concerning_delta: f32 = 1
+    concerning_delta: f32 = 0.5
 
     for light_source in light_sources {
-        base_iterations: f32 = 10
+        base_iterations: f32 = 16
         
         chunk_bounds := find_chunks_within_bounds(world_mesh, game_viewport.screen_rect_worldspace)
 
-        scan_and_paint_recurse(0, math.PI*2, 2*math.PI/base_iterations, concerning_delta, light_source, world_mesh, chunk_bounds, mat, 3)
+        angle_offset: f32 = 0.1
+        scan_and_paint_recurse(angle_offset, math.PI*2+angle_offset, 2*math.PI/base_iterations, concerning_delta, light_source, world_mesh, chunk_bounds, mat, 2, 8)
     }
 
     rl.EndBlendMode()

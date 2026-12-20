@@ -1002,7 +1002,7 @@ update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D, frame_a
             abs(f32(viewport.shadow_map_texture.texture.height) - viewport.screen_rect.height) > 2
 
         if recreate_condition {
-            fmt.println(viewport.screen_rect.width)
+            //fmt.println(viewport.screen_rect.width)
             rl.UnloadRenderTexture(viewport.shadow_map_texture)
             viewport.shadow_map_texture = rl.LoadRenderTexture(auto_cast viewport.screen_rect.width, auto_cast viewport.screen_rect.height)
         }
@@ -1058,7 +1058,6 @@ spawn_land_borders :: proc(appdata: ^AppData) {
 }
 
 create_entity :: proc(appdata: ^AppData, entity: Entity) -> ^Entity {
-    fmt.println(appdata.entities_count)
     appdata.entities[appdata.entities_count] = entity
     appdata.entities_count += 1
     return &appdata.entities[appdata.entities_count-1]
@@ -1144,6 +1143,11 @@ init_app :: proc(appdata: ^AppData, allocator: mem.Allocator) {
 
     appdata.control.load_level = "perlin"
     load_level_data_from_disk(appdata, appdata.control.load_level, appdata.frame_mem_alloc, appdata.init_mem_alloc)
+
+    for &viewport in appdata.viewports {
+        // load shadow map initially
+        viewport.shadow_map_texture = rl.LoadRenderTexture(auto_cast viewport.screen_rect.width, auto_cast viewport.screen_rect.height)
+    }            
 }
 
 frequencies: [2]f32 = {0.07, 0.0034}

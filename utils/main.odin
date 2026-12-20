@@ -422,6 +422,7 @@ ray_intersect_bounds :: proc(rp: [2]$T, rd: [2]T, bounds: Bounds(T)) -> (interse
     return intersection_count, intersections
 }
 
+// seems to still have problems with horizontal and vertical lines
 ray_intersect_line_segment :: proc(rp: [2]$T, rd: [2]T, s1: [2]T, s2: [2]T) -> (bool, [2]T) {
     // both vertical lines
     if s2.x == s1.x && rd.x == 0 {

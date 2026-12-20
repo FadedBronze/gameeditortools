@@ -423,6 +423,6 @@ load_chunks_around_viewport :: proc(
         }
     }
 
-    fmt.println(len(world.chunks))
+    //fmt.println(len(world.chunks))
 }
 

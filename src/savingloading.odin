@@ -59,13 +59,13 @@ load_level_data_from_disk :: proc(
 ) -> bool {
     data, err := os.read_entire_file_from_path(strings.concatenate({"./", LEVEL_DIRECTORY, "/", level_path}, allocator=frame_allocator), frame_allocator)
     if err != nil {
-        fmt.println("failed to load level", level_path, "from disk")
+        fmt.eprintln("failed to load level", level_path, "from disk")
         return false
     }
 
     err_marshall := cbor.unmarshal_from_bytes(data, &appdata.level, allocator=init_allocator)
     if err_marshall != nil {
-        fmt.println("failed to unmarshal data", err_marshall)
+        fmt.eprintln("failed to unmarshal data", err_marshall)
         return false
     }
 
