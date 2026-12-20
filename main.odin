@@ -29,7 +29,7 @@ main :: proc() {
 
     if opt.run || opt.build {
         commands: [][]string = {
-            opt.build ? {"odin", "build", "../src", "-out:editor", "-collection:project=../", opt.debug ? "-debug" : ""} : {},
+            opt.build ? {"odin", "build", "../src", "-out:editor", "-define:TRACY_ENABLE=true", "-collection:project=../", opt.debug ? "-debug" : ""} : {},
             opt.run ? {"./editor"} : {}
         }
 

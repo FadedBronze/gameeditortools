@@ -6,6 +6,7 @@ import "core:fmt"
 import "core:mem"
 import la "core:math/linalg"
 import "core:math"
+import tracy "project:odin-tracy"
 
 import "project:editorui"
 import ut "project:utils"
@@ -425,7 +426,7 @@ save_replay :: proc(appdata: ^AppData) {
     }
 }
 
-update :: proc(appdata: ^AppData, delta: f32) {
+update :: proc(appdata: ^AppData, delta: f32) {    
     appdata.pref_stats.fps = 1/appdata.delta_time
     // we don't dealloc from init memory
     appdata.pref_stats.memory_used_bytes = u32(appdata.init_allocator.peak_used)
@@ -766,11 +767,11 @@ draw_raycaster_intersection_test :: proc(appdata: ^AppData, index: editorui.View
                     rp := player.transform.offset
                     rd := la.normalize(world_mouse-player.transform.offset)
 
-                    point, distance := closest_intersection_with_line_segment(chunk.vertices, chunk.indices, rp, rd)
+                    distance := closest_intersection_with_line_segment(chunk.vertices, chunk.indices, rp, rd)
 
-                    if distance < closest_distance {
+                    if distance < closest_distance && distance > 0 {
                         closest_distance = distance
-                        closest = point
+                        closest = rp+rd*distance
                     }
                 }
             }
@@ -1134,7 +1135,7 @@ init_app :: proc(appdata: ^AppData, allocator: mem.Allocator) {
 
     init_fileviewer_data_with_cwd(&appdata.fileviewer, appdata.init_mem_alloc, appdata.frame_mem_alloc)
 
-    appdata.world_mesh = create_world_mesh({40, 40}, PerlinNoiseWorld {
+    appdata.world_mesh = create_world_mesh({20, 20}, PerlinNoiseWorld {
         seed = 138,
         threshold = 0.5,
         origin_offset = {0.0, 0.0},

@@ -8,6 +8,8 @@ import rl "vendor:raylib"
 import rlgl "vendor:raylib/rlgl"
 import "core:mem"
 import "core:math/rand"
+import "core:time"
+import tracy "project:odin-tracy"
 
 closest_intersection :: proc(rp: la.Vector2f32, rd: la.Vector2f32, world_hitboxes: []ut.Bounds(f32), entities: []Entity, worldspace_bounds: ut.Bounds(f32)) -> la.Vector2f32 {
     closest := la.Vector2f32{-100000000, 100000000}
@@ -44,7 +46,9 @@ closest_intersection_with_line_segment :: proc(
     indices: []u32,
     start: [2]f32,
     direction: [2]f32,
-) -> (closest_point: [2]f32, distance: f32) {
+) -> (distance: f32) {
+    tracy.ZoneN("closest_intersection_with_line_segment")
+
     distance = 1e7
 
     i := 0
@@ -52,83 +56,60 @@ closest_intersection_with_line_segment :: proc(
         a := vertices[indices[i]]
         b := vertices[indices[i+1]]
 
-        if intersection, point := ut.ray_intersect_line_segment(start, direction, a, b); intersection {
-            current_distance := la.distance(point, start)
-
-            scalar := (point-start) / direction
-            if la.distance(start, point) < la.distance(start, closest_point) && scalar.x > 0 && scalar.y > 0 {
-                closest_point = point
-                distance = current_distance
-            }
+        if intersection, curr_distance := ut.line_intersect_line_segment(start, direction, a, b); intersection && curr_distance < distance && curr_distance > 0 {
+            distance = curr_distance
         }
 
         i += 2
     }
-    
-    return closest_point, distance
+
+    return distance
 }
 
-scan_and_paint_recurse :: proc(
+scan_and_paint :: proc(
     angle_start: f32, 
     angle_end: f32, 
-    increment: f32, 
-    concerning_delta: f32, 
     light_source: [2]f32, 
     world_mesh: WorldMesh,
     chunk_bounds: ut.Bounds(i32),
     mat: la.Matrix3x3f32,
-    depth: int,
-    subdivisions: int,
+    divisions: int,
 ) {
-    assert(depth > 0, "depth should be greater than 0")
-
-    angle: f32 = angle_start-increment
-    prev_point_screenspace: [2]f32 = {0, 0}
-    prev_distance: f32 = 1e7
     light_source_screenspace := ut.apply_matrix_to_point(mat, light_source)
+    increment := (angle_end - angle_start) / f32(divisions)
 
-    rand.reset(auto_cast transmute(u32)angle)
-    color := ut.random_rgb_color()
+    prev_point_screenspace: [2]f32 = {0, 0}
+    prev_distance: f32 = 1e7    
 
-    angle_end := angle_end + increment
-
-    for angle < angle_end {
-
+    for i in -1..<divisions {
+        angle := angle_start+increment*f32(i)
         dir := [2]f32{math.cos_f32(angle), math.sin_f32(angle)}
         distance: f32 = 1e7
         closest_point: [2]f32 = light_source + dir*distance
 
-        for x in chunk_bounds.x..<chunk_bounds.x+chunk_bounds.width {
-            for y in chunk_bounds.y..<chunk_bounds.y+chunk_bounds.height {
-                if chunk, ok := world_mesh.chunk_map[{x, y}]; ok {
-                    closest_point_in_chunk, distance_in_chunk := closest_intersection_with_line_segment(chunk.vertices, chunk.indices, light_source, dir)
-                    if distance_in_chunk < distance {
-                        distance = distance_in_chunk
-                        closest_point = light_source + dir*distance
+        {
+            for x in chunk_bounds.x..<chunk_bounds.x+chunk_bounds.width {
+                for y in chunk_bounds.y..<chunk_bounds.y+chunk_bounds.height {
+                    if intersection_count, _ := ut.ray_intersect_bounds(light_source, dir, get_chunk_area(world_mesh, {x, y})); intersection_count > 0 {
+                        if chunk, ok := world_mesh.chunk_map[{x, y}]; ok {
+                            distance_in_chunk := closest_intersection_with_line_segment(chunk.vertices, chunk.indices, light_source, dir)
+
+                            if distance_in_chunk < distance {
+                                distance = distance_in_chunk
+                                closest_point = light_source + dir*distance
+                            }
+                        }
                     }
                 }
             }
         }
 
-        subdividing := abs(prev_distance-distance) > concerning_delta && depth > 1
-
-        if subdividing {
-            new_increment := increment/f32(subdivisions)
-            scan_and_paint_recurse(angle-increment, angle, new_increment, concerning_delta, light_source, world_mesh, chunk_bounds, mat, depth-1, subdivisions)
-        }
-        
         closest_point_screenspace := ut.apply_matrix_to_point(mat, closest_point)
 
-        if !subdividing && prev_point_screenspace != {0, 0} {
-            rl.DrawTriangle(
-                auto_cast light_source_screenspace, 
-                auto_cast prev_point_screenspace, 
-                auto_cast closest_point_screenspace, 
-                auto_cast ut.blend_two_colors(ut.TRANSPARENT, ut.TRANSPARENT, 0.4),
-            )
+        if angle >= angle_start {
+            rl.DrawTriangle(auto_cast light_source_screenspace, auto_cast prev_point_screenspace, auto_cast closest_point_screenspace, rl.Color{255, 255, 255, 100})
         }
 
-        angle += increment
         prev_distance = distance
         prev_point_screenspace = closest_point_screenspace
     }
@@ -146,21 +127,25 @@ create_shadow_map_from_mesh :: proc(
     mat := get_viewport_matrix_without_offset(viewport)
 
     rl.BeginTextureMode(viewport.shadow_map_texture)
-    rl.ClearBackground(rl.Color{0, 0, 0, 125})
+    rl.ClearBackground(rl.Color{0, 0, 0, 100})
     rl.BeginBlendMode(.CUSTOM)
     rlgl.SetBlendFactors(rlgl.ONE, rlgl.ZERO, rlgl.FUNC_ADD);
 
-    // maybe theres a way to calculate a good value for this
-    concerning_delta: f32 = 0.5
+    //start := time.now()
+
+    //rlgl.Begin(rlgl.TRIANGLES)
+    //rlgl.Color4ub(0, 0, 0, 0)
 
     for light_source in light_sources {
-        base_iterations: f32 = 16
-        
         chunk_bounds := find_chunks_within_bounds(world_mesh, game_viewport.screen_rect_worldspace)
 
-        angle_offset: f32 = 0.1
-        scan_and_paint_recurse(angle_offset, math.PI*2+angle_offset, 2*math.PI/base_iterations, concerning_delta, light_source, world_mesh, chunk_bounds, mat, 2, 8)
+        scan_and_paint(0, math.PI*2, light_source, world_mesh, chunk_bounds, mat, 500)
     }
+
+    //rlgl.End()
+
+    //elapsed := time.since(start)
+    //fmt.println(elapsed, "render time")
 
     rl.EndBlendMode()
     rl.EndTextureMode()

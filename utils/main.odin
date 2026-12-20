@@ -412,14 +412,39 @@ ray_intersect_bounds :: proc(rp: [2]$T, rd: [2]T, bounds: Bounds(T)) -> (interse
     prev := corners[len(corners)-1]
 
     for i in 0..<len(corners) {
-        if ok, point := ray_intersect_line_segment(rp, rd, prev, corners[i]); ok {
-            intersections[intersection_count] = point
+        if ok, distance := line_intersect_line_segment(rp, rd, prev, corners[i]); ok && distance > 0 {
+            intersections[intersection_count] = rp+rd*distance
             intersection_count += 1
         }
         prev = corners[i]
     }
 
     return intersection_count, intersections
+}
+
+import "core:fmt"
+
+cross :: #force_inline proc(a, b: [2]f32) -> f32 {
+	return a[0]*b[1] - b[0]*a[1]
+}
+
+line_intersect_line_segment :: proc(lp: [2]$T, ld: [2]T, c: [2]T, d: [2]T) -> (intersection: bool, distance: f32) {
+    cd := d-c
+    den := cross(ld, cd)
+
+    if den == 0 {
+        return false, 0
+    }
+
+    lpc := c-lp
+    u := cross(lpc, ld) / den
+
+    if u < 0.0 || u > 1.0 {
+        return false, 0
+    }
+
+    t := cross(lpc, cd) / den
+    return true, t
 }
 
 // seems to still have problems with horizontal and vertical lines

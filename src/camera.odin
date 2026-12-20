@@ -72,8 +72,8 @@ zoom_camera :: proc(appdata: ^AppData, index: editorui.ViewportIndex) {
     within := ut.position_within_bounds(la.Vector2f32{f32(mouse_pos.x), f32(mouse_pos.y)}, viewport.screen_rect)
 
     if within {
-        viewport.camera_scale.x *= 1+f32(rl.GetMouseWheelMove() * appdata.delta_time * 100)
-        viewport.camera_scale.y *= 1+f32(rl.GetMouseWheelMove() * appdata.delta_time * 100)
+        viewport.camera_scale.x *= 1+f32(rl.GetMouseWheelMove() * appdata.delta_time * 5)
+        viewport.camera_scale.y *= 1+f32(rl.GetMouseWheelMove() * appdata.delta_time * 5)
     }
 }
 

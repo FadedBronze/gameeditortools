@@ -6,6 +6,7 @@ import editorui "project:editorui"
 import ut "project:utils"
 import rn "project:raylibeditoruirenderer"
 import ed "project:editor"
+import tracy "project:odin-tracy"
 
 import "core:slice"
 import "core:strings"
@@ -283,6 +284,8 @@ app_main :: proc() {
     irenderer.init(irenderer.implementation_data)
 
     for !irenderer.should_close(irenderer.implementation_data, &appdata.editor_ui) {  
+        tracy.FrameMarkStart("Update")
+
         dt := rl.GetFrameTime()
 
         rl.BeginDrawing()
@@ -297,11 +300,13 @@ app_main :: proc() {
 
         rl.EndDrawing()
 
+        update(&appdata, dt)
+
         for &viewport in &appdata.viewports {
             render_outside_clipping_rect(&appdata, &viewport)
         }
 
-        update(&appdata, dt)
+        tracy.FrameMarkEnd("Update")
     }
 
     exit_app(&appdata)
