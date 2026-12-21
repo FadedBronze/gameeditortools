@@ -237,6 +237,8 @@ AppData :: struct {
     selected_path: string,
 
     world_mesh: WorldMesh,
+
+    frame_lights: [][2]f32,
 }
 
 ReplayFlags :: enum { 
@@ -632,6 +634,8 @@ update :: proc(appdata: ^AppData, delta: f32) {
     mem.arena_free_all(&appdata.frame_allocator)
     // frame incremented after
     appdata.frame_number += 1
+        
+    appdata.frame_lights = get_lights_on_screen(appdata.world_mesh, appdata.viewports[appdata.game_viewport], appdata.frame_mem_alloc)
 }
 
 find_closest_entity_within_distance :: proc(appdata: ^AppData, world_position: la.Vector2f32, distance: f32) -> (u32, ^Entity) {
@@ -969,12 +973,16 @@ render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.Viewpo
     }
     
     //render_perlin_noise(&appdata.world_mesh.noise, viewport^)
-
+    
     if .RenderShadows in viewport.flags {
         render_shadow_map(appdata, viewport^)
     }
     
     render_world_mesh(appdata.world_mesh, viewport^, ut.ORANGE)
+
+    for light in appdata.frame_lights {
+        render_worldspace_point(viewport^, light, 10, ut.BLUE)
+    }
 }
 
 update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D, frame_allocator: mem.Allocator) {
@@ -1008,11 +1016,9 @@ update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D, frame_a
             viewport.shadow_map_texture = rl.LoadRenderTexture(auto_cast viewport.screen_rect.width, auto_cast viewport.screen_rect.height)
         }
 
-        create_shadow_map_from_mesh(viewport^, appdata.viewports[appdata.game_viewport], appdata.world_mesh, light_sources_buf[:], frame_allocator)
+        append_elems(&light_sources_buf, ..appdata.frame_lights)
 
-        //create_shadow_map(appdata.entities[0:appdata.entities_count], appdata.computed_simplified_collision_hitboxes, ut.Bounds(f32) {
-        //    -150, -150, 300, 300
-        //}, viewport^, appdata.frame_mem_alloc)
+        create_shadow_map_from_mesh(viewport^, appdata.viewports[appdata.game_viewport], appdata.world_mesh, light_sources_buf[:], frame_allocator)
     }
 }
 

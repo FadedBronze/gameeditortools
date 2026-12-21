@@ -107,7 +107,7 @@ scan_and_paint :: proc(
         closest_point_screenspace := ut.apply_matrix_to_point(mat, closest_point)
 
         if angle >= angle_start {
-            rl.DrawTriangle(auto_cast light_source_screenspace, auto_cast prev_point_screenspace, auto_cast closest_point_screenspace, rl.Color{255, 255, 255, 100})
+            rl.DrawTriangle(auto_cast light_source_screenspace, auto_cast prev_point_screenspace, auto_cast closest_point_screenspace, rl.Color{0, 0, 0, 50})
         }
 
         prev_distance = distance
@@ -129,7 +129,7 @@ create_shadow_map_from_mesh :: proc(
     rl.BeginTextureMode(viewport.shadow_map_texture)
     rl.ClearBackground(rl.Color{0, 0, 0, 100})
     rl.BeginBlendMode(.CUSTOM)
-    rlgl.SetBlendFactors(rlgl.ONE, rlgl.ZERO, rlgl.FUNC_ADD);
+    rlgl.SetBlendFactors(rlgl.ONE, rlgl.ONE, rlgl.FUNC_REVERSE_SUBTRACT);
 
     //start := time.now()
 
@@ -139,7 +139,7 @@ create_shadow_map_from_mesh :: proc(
     for light_source in light_sources {
         chunk_bounds := find_chunks_within_bounds(world_mesh, game_viewport.screen_rect_worldspace)
 
-        scan_and_paint(0, math.PI*2, light_source, world_mesh, chunk_bounds, mat, 500)
+        scan_and_paint(0, math.PI*2, light_source, world_mesh, chunk_bounds, mat, 200)
     }
 
     //rlgl.End()
@@ -217,7 +217,7 @@ create_shadow_map :: proc(entities: []Entity, world_hitboxes: []ut.Bounds(f32), 
                     cu := ut.apply_matrix_to_point(mat, closest)
                     ls := ut.apply_matrix_to_point(mat, light_source)
                     pr := ut.apply_matrix_to_point(mat, prev)
-                    rl.DrawTriangle(auto_cast ls, auto_cast pr, auto_cast cu, rl.BLANK)
+                    rl.DrawTriangle(auto_cast ls, auto_cast pr, auto_cast cu, rl.Color{255, 255, 255, 50})
 
                     prev = closest
                 } else {

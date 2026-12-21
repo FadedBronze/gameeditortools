@@ -5,6 +5,7 @@ import "core:math"
 import rl "vendor:raylib"
 import ut "project:utils"
 import "vendor:raylib/rlgl"
+import "core:mem"
 
 fract :: proc(num: $T) -> T {
     return num - math.floor(num)
@@ -426,3 +427,39 @@ load_chunks_around_viewport :: proc(
     //fmt.println(len(world.chunks))
 }
 
+random_from_position_seed_and_random_id :: proc(position: [2]i32, seed: u32, random_id: u32) -> f32 {
+    return f32(uint32_hash(seed+random_id+u32(position.x*123+position.y*-23))) / 4294967295.0
+}
+
+get_lights_on_screen :: proc(world: WorldMesh, game_viewport: WorldViewport2D, frame_allocator: mem.Allocator) -> [][2]f32 {
+    chunks := find_chunks_within_bounds(world, game_viewport.screen_rect_worldspace)
+
+    assert(world.chunk_size.x != 0)
+    assert(world.chunk_size.y != 0)
+
+    lights := make([dynamic][2]f32, frame_allocator)
+
+    for x in chunks.x..<chunks.x+chunks.width {
+        for y in chunks.y..<chunks.y+chunks.height {
+            chunk_area := get_chunk_area(world, {x, y})
+
+            if chunk, exists := world.chunk_map[{x, y}]; exists {
+                random := random_from_position_seed_and_random_id(chunk.position, world.noise.seed, 121)
+
+                if int(random*8) == 0 {
+                    rx := random_from_position_seed_and_random_id(chunk.position, world.noise.seed, 2389)
+                    ry := random_from_position_seed_and_random_id(chunk.position, world.noise.seed, 382)
+
+                    pos: [2]f32 = {world.chunk_size.x*(rx+f32(x)), world.chunk_size.y*(ry+f32(y))}
+
+                    noise := world.noise
+                    if sample_noise(&noise, pos) > world.noise.threshold {
+                        append_elem(&lights, pos)
+                    }
+                }
+            }
+        }
+    }
+
+    return lights[:]
+}
