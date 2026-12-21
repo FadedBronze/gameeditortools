@@ -106,8 +106,22 @@ scan_and_paint :: proc(
 
         closest_point_screenspace := ut.apply_matrix_to_point(mat, closest_point)
 
+        complete_decay_distance: f32 = 60
+
         if angle >= angle_start {
-            rl.DrawTriangle(auto_cast light_source_screenspace, auto_cast prev_point_screenspace, auto_cast closest_point_screenspace, rl.Color{0, 0, 0, 50})
+            rlgl.Color4ub(0, 0, 0, 20)
+            rlgl.Vertex2f(light_source_screenspace.x, light_source_screenspace.y)
+
+            prev_light := prev_distance/complete_decay_distance
+            curr_light := distance/complete_decay_distance
+
+            rlgl.Color4f(0, 0, 0, prev_light*prev_light)
+            rlgl.Vertex2f(prev_point_screenspace.x, prev_point_screenspace.y)
+
+            rlgl.Color4f(0, 0, 0, curr_light*curr_light)
+            rlgl.Vertex2f(closest_point_screenspace.x, closest_point_screenspace.y)
+
+            //rl.DrawTriangle(auto_cast light_source_screenspace, auto_cast prev_point_screenspace, auto_cast closest_point_screenspace, rl.Color{0, 0, 0, 20})
         }
 
         prev_distance = distance
@@ -129,12 +143,11 @@ create_shadow_map_from_mesh :: proc(
     rl.BeginTextureMode(viewport.shadow_map_texture)
     rl.ClearBackground(rl.Color{0, 0, 0, 100})
     rl.BeginBlendMode(.CUSTOM)
-    rlgl.SetBlendFactors(rlgl.ONE, rlgl.ONE, rlgl.FUNC_REVERSE_SUBTRACT);
+    rlgl.SetBlendFactors(rlgl.ONE, rlgl.ONE, rlgl.FUNC_SUBTRACT);
 
     //start := time.now()
 
-    //rlgl.Begin(rlgl.TRIANGLES)
-    //rlgl.Color4ub(0, 0, 0, 0)
+    rlgl.Begin(rlgl.TRIANGLES)
 
     for light_source in light_sources {
         chunk_bounds := find_chunks_within_bounds(world_mesh, game_viewport.screen_rect_worldspace)
@@ -142,7 +155,7 @@ create_shadow_map_from_mesh :: proc(
         scan_and_paint(0, math.PI*2, light_source, world_mesh, chunk_bounds, mat, 200)
     }
 
-    //rlgl.End()
+    rlgl.End()
 
     //elapsed := time.since(start)
     //fmt.println(elapsed, "render time")
