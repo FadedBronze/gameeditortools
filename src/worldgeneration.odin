@@ -179,15 +179,9 @@ perlin_world_collision_against_bounds :: proc(
     }
 
     x_offset = 0
-    
+        
     return collided, normal, depth
 }
-
-Vertex :: struct {
-    position: [2]f32,
-}
-
-import "core:fmt"
 
 render_perlin_noise :: proc(seed: u32, frequency: f32, threshold: f32, shader: rl.Shader, viewport: WorldViewport2D) {
     inv_mat := la.inverse(get_viewport_matrix(viewport))

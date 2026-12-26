@@ -26,7 +26,7 @@ WorldViewport2D :: struct {
     camera_position: la.Vector2f32 "text",
     camera_scale: la.Vector2f32 "text",
     camera_rotation: f32 "slider min(0) max(6.283)",
-    shadow_map_texture: rl.RenderTexture2D,
+    shadow_map_render_data: ShadowMapRenderData,
     load_chunks_within_distance: f32 "text",
 }
 

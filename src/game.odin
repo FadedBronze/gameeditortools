@@ -13,6 +13,7 @@ import ut "project:utils"
 import clay "project:clay-odin"
 import rn "project:raylibeditoruirenderer"
 import rl "vendor:raylib"
+import rlgl "vendor:raylib/rlgl"
 
 Direction :: enum u8 {
     Up,
@@ -239,6 +240,8 @@ AppData :: struct {
     world_mesh: WorldMesh,
 
     frame_lights: [][2]f32,
+
+    shadow_shader: rl.Shader,
 }
 
 ReplayFlags :: enum { 
@@ -634,8 +637,8 @@ update :: proc(appdata: ^AppData, delta: f32) {
     mem.arena_free_all(&appdata.frame_allocator)
     // frame incremented after
     appdata.frame_number += 1
-        
-    appdata.frame_lights = get_lights_on_screen(appdata.world_mesh, appdata.viewports[appdata.game_viewport], appdata.frame_mem_alloc)
+    
+    // appdata.frame_lights = get_lights_on_screen(appdata.world_mesh, appdata.viewports[appdata.game_viewport], appdata.frame_mem_alloc)
 }
 
 find_closest_entity_within_distance :: proc(appdata: ^AppData, world_position: la.Vector2f32, distance: f32) -> (u32, ^Entity) {
@@ -985,47 +988,6 @@ render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.Viewpo
     }
 }
 
-update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D, frame_allocator: mem.Allocator) {
-    mouse_pos := rl.GetMousePosition()
-
-    viewport_mat := get_viewport_matrix(viewport^)
-    inverse_viewport_mat := la.inverse(viewport_mat)
-
-    player := -1
-    for entity, i in appdata.entities {
-        if .Something in entity.flags && .PlayerControl in entity.flags {
-            player = i
-        }
-    }
-
-    light_sources_buf: [dynamic][2]f32 = make([dynamic][2]f32, frame_allocator)
-
-    for entities in appdata.entities[0:appdata.entities_count] {
-        if .LightSource in entities.flags && .Something in entities.flags {
-            append(&light_sources_buf, entities.transform.offset)
-        }
-    }
-
-    if player != -1 {
-        recreate_condition := abs(f32(viewport.shadow_map_texture.texture.height) - viewport.screen_rect.height) > 2 || \
-            abs(f32(viewport.shadow_map_texture.texture.height) - viewport.screen_rect.height) > 2
-
-        if recreate_condition {
-            //fmt.println(viewport.screen_rect.width)
-            rl.UnloadRenderTexture(viewport.shadow_map_texture)
-            viewport.shadow_map_texture = rl.LoadRenderTexture(auto_cast viewport.screen_rect.width, auto_cast viewport.screen_rect.height)
-        }
-
-        append_elems(&light_sources_buf, ..appdata.frame_lights)
-
-        create_shadow_map_from_mesh(viewport^, appdata.viewports[appdata.game_viewport], appdata.world_mesh, light_sources_buf[:], frame_allocator)
-    }
-}
-
-render_shadow_map :: proc(appdata: ^AppData, viewport: WorldViewport2D) {
-    rl.DrawTextureEx(viewport.shadow_map_texture.texture, {auto_cast viewport.screen_rect.x, auto_cast viewport.screen_rect.y}, 0, 1.0, rl.WHITE)
-}
-
 spawn_random_land :: proc(appdata: ^AppData) {
     frame_allocator := appdata.frame_mem_alloc
     land := make([]bool, len(appdata.grid.tiles))
@@ -1139,7 +1101,7 @@ init_app :: proc(appdata: ^AppData, allocator: mem.Allocator) {
     
     rn.init_font_table(&rn.font_table, context.allocator)
 
-    init_fileviewer_data_with_cwd(&appdata.fileviewer, appdata.init_mem_alloc, appdata.frame_mem_alloc)
+    //init_fileviewer_data_with_cwd(&appdata.fileviewer, appdata.init_mem_alloc, appdata.frame_mem_alloc)
 
     appdata.world_mesh = create_world_mesh({20, 20}, PerlinNoiseWorld {
         seed = 138,
@@ -1150,11 +1112,11 @@ init_app :: proc(appdata: ^AppData, allocator: mem.Allocator) {
 
     appdata.control.load_level = "perlin"
     load_level_data_from_disk(appdata, appdata.control.load_level, appdata.frame_mem_alloc, appdata.init_mem_alloc)
-
+ 
+    appdata.shadow_shader = rl.LoadShader("shadowshader.vert", "shadowshader.frag")
     for &viewport in appdata.viewports {
-        // load shadow map initially
-        viewport.shadow_map_texture = rl.LoadRenderTexture(auto_cast viewport.screen_rect.width, auto_cast viewport.screen_rect.height)
-    }            
+        viewport.shadow_map_render_data = create_shadow_map_render_data(appdata.shadow_shader, viewport.screen_rect)
+    }                
 }
 
 frequencies: [2]f32 = {0.07, 0.0034}
