@@ -87,15 +87,17 @@ create_shadow_map_from_mesh :: proc(
     vertices: [dynamic]Vertex = make([dynamic]Vertex, frame_allocator)
     indices: [dynamic]u16 = make([dynamic]u16, frame_allocator)
 
-    reserve(&vertices, 1000)
-    reserve(&indices, 3*1000)
+    reserve(&vertices, 2000)
+    reserve(&indices, 3*2000)
 
     mat := get_viewport_matrix_without_offset(viewport)
 
-    for light_source in light_sources {
-        chunk_bounds := find_chunks_within_bounds(world_mesh, game_viewport.screen_rect_worldspace)
+    chunk_area := get_chunk_loading_area(game_viewport)
 
-        divisions := 64
+    for light_source in light_sources {
+        chunk_bounds := find_chunks_within_bounds(world_mesh, viewport.screen_rect_worldspace)
+
+        divisions := 60
         increment := math.PI*2 / f32(divisions)
 
         prev_point: [2]f32
@@ -108,6 +110,11 @@ create_shadow_map_from_mesh :: proc(
             dir := [2]f32{math.cos_f32(angle), math.sin_f32(angle)}
             distance: f32 = 1e7
             closest_point: [2]f32 = light_source + dir*distance
+
+            if intersection_count, intersections := ut.ray_intersect_bounds(light_source, dir, chunk_area); intersection_count > 0 {
+                closest_point = intersections[0]
+                distance = la.vector_length2((closest_point-light_source)/dir)
+            }
 
             {
                 for x in chunk_bounds.x..<chunk_bounds.x+chunk_bounds.width {
@@ -203,8 +210,8 @@ create_shadow_map_render_data :: proc(shader: rl.Shader, screen_rect: ut.Bounds(
 
     texture := rl.LoadRenderTexture(auto_cast screen_rect.width, auto_cast screen_rect.height)
 
-    vbo := rlgl.LoadVertexBuffer(nil, 1000 * size_of(Vertex), true)
-    ebo := rlgl.LoadVertexBufferElement(nil, 3 * 1000 * size_of(u16), true)
+    vbo := rlgl.LoadVertexBuffer(nil, 2000 * size_of(Vertex), true)
+    ebo := rlgl.LoadVertexBufferElement(nil, 3 * 2000 * size_of(u16), true)
 
     rlgl.EnableVertexBuffer(vbo)
 

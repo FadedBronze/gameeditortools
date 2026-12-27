@@ -426,7 +426,7 @@ random_from_position_seed_and_random_id :: proc(position: [2]i32, seed: u32, ran
 }
 
 get_lights_on_screen :: proc(world: WorldMesh, game_viewport: WorldViewport2D, frame_allocator: mem.Allocator) -> [][2]f32 {
-    chunks := find_chunks_within_bounds(world, game_viewport.screen_rect_worldspace)
+    chunks := find_chunks_within_bounds(world, get_chunk_loading_area(game_viewport))
 
     assert(world.chunk_size.x != 0)
     assert(world.chunk_size.y != 0)
