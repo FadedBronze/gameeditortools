@@ -638,7 +638,7 @@ update :: proc(appdata: ^AppData, delta: f32) {
     // frame incremented after
     appdata.frame_number += 1
     
-    // appdata.frame_lights = get_lights_on_screen(appdata.world_mesh, appdata.viewports[appdata.game_viewport], appdata.frame_mem_alloc)
+    appdata.frame_lights = get_lights_on_screen(appdata.world_mesh, appdata.viewports[appdata.game_viewport], appdata.frame_mem_alloc)
 }
 
 find_closest_entity_within_distance :: proc(appdata: ^AppData, world_position: la.Vector2f32, distance: f32) -> (u32, ^Entity) {

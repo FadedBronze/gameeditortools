@@ -72,9 +72,8 @@ mat3_to_rl_matrix :: proc(mat: matrix[3, 3]f32) -> rl.Matrix {
     }
 }
 
-clip_space_mat :: proc() -> matrix[3, 3]f32 {
-    screen_rect: [2]f32 = {f32(rl.GetScreenWidth()), f32(rl.GetScreenHeight())}
-    return ut.create_matrix_from_values({-1.0, 1.0}, {2/screen_rect.x, -2/screen_rect.y}, 0)
+clip_space_mat :: proc(screen_rect: ut.Bounds(f32)) -> matrix[3, 3]f32 {
+    return ut.create_matrix_from_values({-1.0, 1.0}, {2/screen_rect.width, -2/screen_rect.height}, 0)
 }
 
 create_shadow_map_from_mesh :: proc(
@@ -96,7 +95,7 @@ create_shadow_map_from_mesh :: proc(
     for light_source in light_sources {
         chunk_bounds := find_chunks_within_bounds(world_mesh, game_viewport.screen_rect_worldspace)
 
-        divisions := 200
+        divisions := 64
         increment := math.PI*2 / f32(divisions)
 
         prev_point: [2]f32
@@ -152,12 +151,15 @@ create_shadow_map_from_mesh :: proc(
     rl.BeginTextureMode(shadow_render_data.texture)
     defer rl.EndTextureMode()
     rl.ClearBackground(rl.Color{0, 0, 0, 100})
-
-    rl.BeginBlendMode(.CUSTOM)
-    rlgl.SetBlendFactors(rlgl.ONE, rlgl.ONE, rlgl.FUNC_ADD);
-    defer rl.EndBlendMode()
-    
+ 
     rlgl.DrawRenderBatchActive()
+
+    rl.BeginBlendMode(.CUSTOM_SEPARATE)
+    rlgl.SetBlendFactorsSeparate(rlgl.ZERO, rlgl.ZERO, rlgl.ONE, rlgl.ONE, rlgl.FUNC_ADD, rlgl.FUNC_REVERSE_SUBTRACT);
+    defer rl.EndBlendMode()
+
+    //rl.BeginBlendMode(.CUSTOM)
+    //defer rl.EndBlendMode()
 
     rlgl.EnableShader(shadow_shader.id)
     defer rlgl.DisableShader()
@@ -170,7 +172,7 @@ create_shadow_map_from_mesh :: proc(
     rlgl.UpdateVertexBuffer(shadow_render_data.vbo, raw_data(vertices), i32(len(vertices)) * size_of(Vertex), 0)
     rlgl.DisableVertexBuffer()
 
-    rlgl.SetUniformMatrix(viewport.shadow_map_render_data.transformUniformLoc, mat3_to_rl_matrix(clip_space_mat()*mat))
+    rlgl.SetUniformMatrix(viewport.shadow_map_render_data.transformUniformLoc, mat3_to_rl_matrix(clip_space_mat(viewport.screen_rect)*mat))
 
     // draw
     rlgl.EnableVertexArray(shadow_render_data.vao)
