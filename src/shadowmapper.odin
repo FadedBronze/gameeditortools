@@ -106,7 +106,7 @@ create_shadow_map_from_mesh :: proc(
         append(&vertices, Vertex{light_source, light_source})
 
         for i in -1..<divisions {
-            angle := increment*f32(i)
+            angle := increment*f32(i)+0.01
             dir := [2]f32{math.cos_f32(angle), math.sin_f32(angle)}
             distance: f32 = 1e7
             closest_point: [2]f32 = light_source + dir*distance
