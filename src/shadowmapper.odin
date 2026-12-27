@@ -157,16 +157,13 @@ create_shadow_map_from_mesh :: proc(
 
     rl.BeginTextureMode(shadow_render_data.texture)
     defer rl.EndTextureMode()
-    rl.ClearBackground(rl.Color{0, 0, 0, 100})
+    rl.ClearBackground(rl.Color{0, 0, 0, 200})
  
     rlgl.DrawRenderBatchActive()
 
     rl.BeginBlendMode(.CUSTOM_SEPARATE)
     rlgl.SetBlendFactorsSeparate(rlgl.ZERO, rlgl.ZERO, rlgl.ONE, rlgl.ONE, rlgl.FUNC_ADD, rlgl.FUNC_REVERSE_SUBTRACT);
     defer rl.EndBlendMode()
-
-    //rl.BeginBlendMode(.CUSTOM)
-    //defer rl.EndBlendMode()
 
     rlgl.EnableShader(shadow_shader.id)
     defer rlgl.DisableShader()
@@ -248,8 +245,6 @@ create_shadow_map_render_data :: proc(shader: rl.Shader, screen_rect: ut.Bounds(
     }
 }
 
-import "core:fmt"
-
 update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D, frame_allocator: mem.Allocator) {
     mouse_pos := rl.GetMousePosition()
 
@@ -276,7 +271,6 @@ update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D, frame_a
             abs(f32(viewport.shadow_map_render_data.texture.texture.width) - viewport.screen_rect.width) > 2
 
         if recreate_condition {
-            //fmt.println(viewport.screen_rect.width)
             rl.UnloadRenderTexture(viewport.shadow_map_render_data.texture)
             viewport.shadow_map_render_data.texture = rl.LoadRenderTexture(auto_cast viewport.screen_rect.width, auto_cast viewport.screen_rect.height)
         }

@@ -120,12 +120,14 @@ init_fileviewer_data_with_cwd :: proc(file_viewer: ^FileViewer, init_allocator: 
         assert(false)
     }
 
-    if file_viewer.current_path == "" {
-        file_viewer.current_path = dir
+    if file_viewer.root_path != dir {
+        file_viewer.configs = FileViewerConfigs {
+            current_path = dir,
+            root_path = dir,
+            shortcut_paths_count = 0,
+        }
     }
-    if file_viewer.root_path == "" {
-        file_viewer.root_path = dir
-    }
+
     load_all_files_into_structure(&file_viewer.tree, file_viewer.root_path, frame_allocator, init_allocator)
 
     //for key, _ in file_viewer.tree.index {

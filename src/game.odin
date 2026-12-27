@@ -1101,7 +1101,7 @@ init_app :: proc(appdata: ^AppData, allocator: mem.Allocator) {
     
     rn.init_font_table(&rn.font_table, context.allocator)
 
-    //init_fileviewer_data_with_cwd(&appdata.fileviewer, appdata.init_mem_alloc, appdata.frame_mem_alloc)
+    init_fileviewer_data_with_cwd(&appdata.fileviewer, appdata.init_mem_alloc, appdata.frame_mem_alloc)
 
     appdata.world_mesh = create_world_mesh({20, 20}, PerlinNoiseWorld {
         seed = 138,

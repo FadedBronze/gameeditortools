@@ -417,8 +417,6 @@ load_chunks_around_viewport :: proc(
             }
         }
     }
-
-    //fmt.println(len(world.chunks))
 }
 
 random_from_position_seed_and_random_id :: proc(position: [2]i32, seed: u32, random_id: u32) -> f32 {
