@@ -1,7 +1,7 @@
 #version 330
 
-in vec2 outVertexPosition;
-in vec2 outLightPosition;
+in vec2 outPosition;
+in vec2 outLightSource;
 
 out vec4 finalColor;
 
@@ -11,7 +11,7 @@ float distanceSquared(vec2 a, vec2 b) {
 }
 
 void main() {
-    float lightValue = distanceSquared(outLightPosition, outVertexPosition);
+    float lightValue = distanceSquared(outLightSource, outPosition);
     float k = 1;
-    finalColor = vec4(1.0, 0.0, 0.0, 1.0); //vec4(0, 0, 0, k/max(lightValue, 0.00001));
+    finalColor = vec4(0, 0, 0, lightValue);
 }

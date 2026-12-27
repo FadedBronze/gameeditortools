@@ -63,27 +63,18 @@ closest_intersection_with_line_segment :: proc(
     return distance
 }
 
-//mat3_to_rl_matrix :: proc(mat: matrix[3, 3]f32) -> rl.Matrix {
-//    return rl.Matrix{
-//        mat[0, 0], mat[0, 1], 0, mat[0, 2],
-//        mat[1, 0], mat[1, 1], 0, mat[1, 2],
-//        0        , 0        , 1, 0        ,
-//        0        , 0        , 0, 1        ,
-//    }
-//}
-
 mat3_to_rl_matrix :: proc(mat: matrix[3, 3]f32) -> rl.Matrix {
     return rl.Matrix{
-        mat[0, 0], mat[1, 0], 0, mat[2, 0],
-        mat[0, 1], mat[1, 1], 0, mat[2, 1],
-        0        , 0        , 1, 0        ,
-        mat[0, 2], mat[1, 2], 0, mat[2, 2],
+        mat[0, 0], mat[1, 0], 0, mat[0, 2],
+        mat[0, 1], mat[1, 1], 0, mat[1, 2],
+        0,         0,         1, 0,
+        mat[2, 0], mat[2, 1], 0, mat[2, 2],
     }
 }
 
 clip_space_mat :: proc() -> matrix[3, 3]f32 {
     screen_rect: [2]f32 = {f32(rl.GetScreenWidth()), f32(rl.GetScreenHeight())}
-    return ut.create_matrix_from_values({-1.0, -1.0}, {2/screen_rect.x, 2/screen_rect.y}, 0)
+    return ut.create_matrix_from_values({-1.0, 1.0}, {2/screen_rect.x, -2/screen_rect.y}, 0)
 }
 
 create_shadow_map_from_mesh :: proc(
@@ -95,137 +86,127 @@ create_shadow_map_from_mesh :: proc(
     frame_allocator: mem.Allocator,
 ) {
     vertices: [dynamic]Vertex = make([dynamic]Vertex, frame_allocator)
-    indices: [dynamic]u32 = make([dynamic]u32, frame_allocator)
+    indices: [dynamic]u16 = make([dynamic]u16, frame_allocator)
 
     reserve(&vertices, 1000)
     reserve(&indices, 3*1000)
 
     mat := get_viewport_matrix_without_offset(viewport)
 
-    //for light_source in light_sources {
-    //    chunk_bounds := find_chunks_within_bounds(world_mesh, game_viewport.screen_rect_worldspace)
+    for light_source in light_sources {
+        chunk_bounds := find_chunks_within_bounds(world_mesh, game_viewport.screen_rect_worldspace)
 
-    //    divisions := 200
-    //    increment := math.PI*2 / f32(divisions)
+        divisions := 200
+        increment := math.PI*2 / f32(divisions)
 
-    //    prev_point: [2]f32
-    //    
-    //    light_source_vertex_num := u32(len(vertices))
-    //    append(&vertices, Vertex{light_source, light_source})
+        prev_point: [2]f32
+        
+        light_source_vertex_num := u16(len(vertices))
+        append(&vertices, Vertex{light_source, light_source})
 
-    //    for i in -1..<divisions {
-    //        angle := increment*f32(i)
-    //        dir := [2]f32{math.cos_f32(angle), math.sin_f32(angle)}
-    //        distance: f32 = 1e7
-    //        closest_point: [2]f32 = light_source + dir*distance
+        for i in -1..<divisions {
+            angle := increment*f32(i)
+            dir := [2]f32{math.cos_f32(angle), math.sin_f32(angle)}
+            distance: f32 = 1e7
+            closest_point: [2]f32 = light_source + dir*distance
 
-    //        {
-    //            for x in chunk_bounds.x..<chunk_bounds.x+chunk_bounds.width {
-    //                for y in chunk_bounds.y..<chunk_bounds.y+chunk_bounds.height {
-    //                    if intersection_count, _ := ut.ray_intersect_bounds(light_source, dir, get_chunk_area(world_mesh, {x, y})); intersection_count > 0 {
-    //                        if chunk, ok := world_mesh.chunk_map[{x, y}]; ok {
-    //                            distance_in_chunk := closest_intersection_with_line_segment(chunk.vertices, chunk.indices, light_source, dir)
+            {
+                for x in chunk_bounds.x..<chunk_bounds.x+chunk_bounds.width {
+                    for y in chunk_bounds.y..<chunk_bounds.y+chunk_bounds.height {
+                        if intersection_count, _ := ut.ray_intersect_bounds(light_source, dir, get_chunk_area(world_mesh, {x, y})); intersection_count > 0 {
+                            if chunk, ok := world_mesh.chunk_map[{x, y}]; ok {
+                                distance_in_chunk := closest_intersection_with_line_segment(chunk.vertices, chunk.indices, light_source, dir)
 
-    //                            if distance_in_chunk < distance {
-    //                                distance = distance_in_chunk
-    //                                closest_point = light_source + dir*distance
-    //                            }
-    //                        }
-    //                    }
-    //                }
-    //            }
-    //        }
+                                if distance_in_chunk < distance {
+                                    distance = distance_in_chunk
+                                    closest_point = light_source + dir*distance
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
-    //        closest_point_screenspace := ut.apply_matrix_to_point(mat, closest_point)
+            closest_point_screenspace := ut.apply_matrix_to_point(mat, closest_point)
 
-    //        if angle >= 0 {
-    //            vertex_num := u32(len(vertices))
-    //            append(&vertices, Vertex{prev_point, light_source})
-    //            append(&vertices, Vertex{closest_point, light_source})
+            if angle >= 0 {
+                vertex_num := u16(len(vertices))
+                append(&vertices, Vertex{prev_point, light_source})
+                append(&vertices, Vertex{closest_point, light_source})
 
-    //            append(&indices, light_source_vertex_num)
-    //            append(&indices, vertex_num)
-    //            append(&indices, vertex_num+1)
-    //        }
+                append(&indices, light_source_vertex_num)
+                append(&indices, vertex_num)
+                append(&indices, vertex_num+1)
+            }
 
-    //        prev_point = closest_point
-    //    }
-    //}
-
-    append(&vertices, Vertex{{0.0, 0.5}, {0.0, 0.5}})
-    append(&vertices, Vertex{{0.0, 0.5}, {-0.5, -0.5}})
-    append(&vertices, Vertex{{0.0, 0.5}, {0.5, -0.5}})
-
-    append(&indices, 0)
-    append(&indices, 1)
-    append(&indices, 2)
+            prev_point = closest_point
+        }
+    }
 
     assert(len(indices) % 3 == 0)
 
-    rl.BeginTextureMode(viewport.shadow_map_render_data.texture)
-    rl.ClearBackground(rl.Color{0, 0, 0, 0})
+    shadow_render_data := viewport.shadow_map_render_data
+
+    rlgl.DisableBackfaceCulling()
+
+    rl.BeginTextureMode(shadow_render_data.texture)
+    defer rl.EndTextureMode()
+    rl.ClearBackground(rl.Color{0, 0, 0, 100})
+
+    rl.BeginBlendMode(.CUSTOM)
+    rlgl.SetBlendFactors(rlgl.ONE, rlgl.ONE, rlgl.FUNC_ADD);
+    defer rl.EndBlendMode()
     
     rlgl.DrawRenderBatchActive()
 
-    //rl.BeginBlendMode(.CUSTOM)
-    //rlgl.SetBlendFactors(rlgl.ONE, rlgl.ONE, rlgl.FUNC_ADD);
+    rlgl.EnableShader(shadow_shader.id)
+    defer rlgl.DisableShader()
 
-    rl.BeginShaderMode(shadow_shader)
-
-    //rlgl.SetUniformMatrix(viewport.shadow_map_render_data.transformUniformLoc, mat3_to_rl_matrix(clip_space_mat()*mat))
-
-    rlgl.EnableVertexArray(0)
-
-    rlgl.EnableVertexBuffer(viewport.shadow_map_render_data.vbo)
-    rlgl.UpdateVertexBuffer(viewport.shadow_map_render_data.vbo, raw_data(vertices), i32(len(vertices)) * size_of(Vertex), 0)
-    assign_shadow_shader_vertex_attributes(viewport.shadow_map_render_data)
-
-    rlgl.EnableVertexBufferElement(viewport.shadow_map_render_data.ebo)
-    rlgl.UpdateVertexBufferElements(viewport.shadow_map_render_data.ebo, raw_data(indices), i32(len(indices)) * size_of(u32), 0)
-
-    rlgl.DrawVertexArrayElements(0, i32(len(indices)), nil)
-
-    rlgl.DisableVertexBuffer()
+    rlgl.EnableVertexBufferElement(shadow_render_data.ebo)
+    rlgl.UpdateVertexBufferElements(shadow_render_data.ebo, raw_data(indices), i32(len(indices)) * size_of(u16), 0)
     rlgl.DisableVertexBufferElement()
-    
-    rlgl.DisableVertexArray()
 
-    rl.EndShaderMode()
+    rlgl.EnableVertexBuffer(shadow_render_data.vbo)
+    rlgl.UpdateVertexBuffer(shadow_render_data.vbo, raw_data(vertices), i32(len(vertices)) * size_of(Vertex), 0)
+    rlgl.DisableVertexBuffer()
 
-    //rl.EndBlendMode()
-    rl.EndTextureMode()
+    rlgl.SetUniformMatrix(viewport.shadow_map_render_data.transformUniformLoc, mat3_to_rl_matrix(clip_space_mat()*mat))
+
+    // draw
+    rlgl.EnableVertexArray(shadow_render_data.vao)
+    defer rlgl.DisableVertexArray()
+ 
+    rlgl.DrawVertexArrayElements(0, i32(len(indices)), nil)
 }
 
 Vertex :: struct {
-    vertexPosition: [2]f32,
+    position: [2]f32,
     lightSource: [2]f32,
 }
 
 ShadowMapRenderData :: struct {
     texture: rl.RenderTexture2D,
+    vao: u32,
     vbo: u32,
     ebo: u32,
     vertexPosLoc: u32,
     lightSourceLoc: u32,
-    //transformUniformLoc: i32,
-}
-
-assign_shadow_shader_vertex_attributes :: proc(shadow_map_render_data: ShadowMapRenderData) {
-    stride := i32(size_of(Vertex))
-
-    rlgl.SetVertexAttribute(shadow_map_render_data.lightSourceLoc, 2, rlgl.FLOAT, false, stride, i32(offset_of(Vertex, lightSource)))
-    rlgl.SetVertexAttribute(shadow_map_render_data.vertexPosLoc, 2, rlgl.FLOAT, false, stride, i32(offset_of(Vertex, vertexPosition)))
+    transformUniformLoc: i32,
 }
 
 create_shadow_map_render_data :: proc(shader: rl.Shader, screen_rect: ut.Bounds(f32)) -> ShadowMapRenderData {
-    rlgl.EnableVertexArray(0)
+    vao := rlgl.LoadVertexArray()
+
+    assert(rlgl.EnableVertexArray(vao), "failed to enable vertex array")
 
     texture := rl.LoadRenderTexture(auto_cast screen_rect.width, auto_cast screen_rect.height)
 
     vbo := rlgl.LoadVertexBuffer(nil, 1000 * size_of(Vertex), true)
-    ebo := rlgl.LoadVertexBufferElement(nil, 3 * 1000 * size_of(u32), true)
+    ebo := rlgl.LoadVertexBufferElement(nil, 3 * 1000 * size_of(u16), true)
 
-    vertexPositionLoc := rl.GetShaderLocationAttrib(shader, "vertexPosition")
+    rlgl.EnableVertexBuffer(vbo)
+
+    vertexPositionLoc := rl.GetShaderLocationAttrib(shader, "position")
     lightSourceLoc := rl.GetShaderLocationAttrib(shader, "lightSource")
 
     assert(vertexPositionLoc != -1, "vertex position loc is -1")
@@ -234,18 +215,24 @@ create_shadow_map_render_data :: proc(shader: rl.Shader, screen_rect: ut.Bounds(
     rlgl.EnableVertexAttribute(u32(vertexPositionLoc))
     rlgl.EnableVertexAttribute(u32(lightSourceLoc))
 
+    stride := i32(size_of(Vertex))
+    rlgl.SetVertexAttribute(u32(vertexPositionLoc), 2, rlgl.FLOAT, false, stride, i32(offset_of(Vertex, position   )))
+    rlgl.SetVertexAttribute(u32(lightSourceLoc   ), 2, rlgl.FLOAT, false, stride, i32(offset_of(Vertex, lightSource)))
+
+    rlgl.EnableVertexBufferElement(ebo)
+
+    rlgl.DisableVertexArray()
     rlgl.DisableVertexBuffer()
     rlgl.DisableVertexBufferElement()
-    
-    rlgl.DisableVertexArray()
 
-    //transformUniformLoc := rl.GetShaderLocation(shader, "transform")
-    //assert(transformUniformLoc != -1, "transform uniform loc is -1")
+    transformUniformLoc := rl.GetShaderLocation(shader, "transform")
+    assert(transformUniformLoc != -1, "transform uniform loc is -1")
 
     return ShadowMapRenderData {
         lightSourceLoc = u32(lightSourceLoc),
         vertexPosLoc = u32(vertexPositionLoc),
-        //transformUniformLoc = i32(transformUniformLoc),
+        transformUniformLoc = i32(transformUniformLoc),
+        vao = vao,
         ebo = ebo,
         vbo = vbo,
         texture = texture
@@ -277,7 +264,7 @@ update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D, frame_a
 
     if player != -1 {
         recreate_condition := abs(f32(viewport.shadow_map_render_data.texture.texture.height) - viewport.screen_rect.height) > 2 || \
-            abs(f32(viewport.shadow_map_render_data.texture.texture.height) - viewport.screen_rect.height) > 2
+            abs(f32(viewport.shadow_map_render_data.texture.texture.width) - viewport.screen_rect.width) > 2
 
         if recreate_condition {
             //fmt.println(viewport.screen_rect.width)

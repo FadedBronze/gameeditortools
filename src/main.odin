@@ -297,14 +297,14 @@ app_main :: proc() {
             appdata = &appdata, 
             dt = dt
         })
-
-        rl.EndDrawing()
-
+        
         update(&appdata, dt)
 
         for &viewport in &appdata.viewports {
             render_outside_clipping_rect(&appdata, &viewport)
         }
+
+        rl.EndDrawing()
 
         tracy.FrameMarkEnd("Update")
     }
