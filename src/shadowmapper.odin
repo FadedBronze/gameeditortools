@@ -81,7 +81,7 @@ create_shadow_map_from_mesh :: proc(
     viewport: WorldViewport2D, 
     game_viewport: WorldViewport2D,
     world_mesh: WorldMesh,
-    light_sources: [][2]f32,
+    light_sources: []LightSource,
     frame_allocator: mem.Allocator,
 ) {
     vertices: [dynamic]Vertex = make([dynamic]Vertex, frame_allocator)
@@ -94,6 +94,8 @@ create_shadow_map_from_mesh :: proc(
 
     chunk_area := get_chunk_loading_area(game_viewport)
 
+    intensity_for_now: f32 = 10.0
+
     for light_source in light_sources {
         chunk_bounds := find_chunks_within_bounds(world_mesh, viewport.screen_rect_worldspace)
 
@@ -103,29 +105,29 @@ create_shadow_map_from_mesh :: proc(
         prev_point: [2]f32
         
         light_source_vertex_num := u16(len(vertices))
-        append(&vertices, Vertex{light_source, light_source})
+        append(&vertices, Vertex{light_source.position, light_source.position, light_source.intensity})
 
         for i in -1..<divisions {
             angle := increment*f32(i)+0.01
             dir := [2]f32{math.cos_f32(angle), math.sin_f32(angle)}
             distance: f32 = 1e7
-            closest_point: [2]f32 = light_source + dir*distance
+            closest_point: [2]f32 = light_source.position + dir*distance
 
-            if intersection_count, intersections := ut.ray_intersect_bounds(light_source, dir, chunk_area); intersection_count > 0 {
+            if intersection_count, intersections := ut.ray_intersect_bounds(light_source.position, dir, chunk_area); intersection_count > 0 {
                 closest_point = intersections[0]
-                distance = la.vector_length2((closest_point-light_source)/dir)
+                distance = la.vector_length2((closest_point-light_source.position)/dir)
             }
 
             {
                 for x in chunk_bounds.x..<chunk_bounds.x+chunk_bounds.width {
                     for y in chunk_bounds.y..<chunk_bounds.y+chunk_bounds.height {
-                        if intersection_count, _ := ut.ray_intersect_bounds(light_source, dir, get_chunk_area(world_mesh, {x, y})); intersection_count > 0 {
+                        if intersection_count, _ := ut.ray_intersect_bounds(light_source.position, dir, get_chunk_area(world_mesh, {x, y})); intersection_count > 0 {
                             if chunk, ok := world_mesh.chunk_map[{x, y}]; ok {
-                                distance_in_chunk := closest_intersection_with_line_segment(chunk.vertices, chunk.indices, light_source, dir)
+                                distance_in_chunk := closest_intersection_with_line_segment(chunk.vertices, chunk.indices, light_source.position, dir)
 
                                 if distance_in_chunk < distance {
                                     distance = distance_in_chunk
-                                    closest_point = light_source + dir*distance
+                                    closest_point = light_source.position + dir*distance
                                 }
                             }
                         }
@@ -137,8 +139,8 @@ create_shadow_map_from_mesh :: proc(
 
             if angle >= 0 {
                 vertex_num := u16(len(vertices))
-                append(&vertices, Vertex{prev_point, light_source})
-                append(&vertices, Vertex{closest_point, light_source})
+                append(&vertices, Vertex{prev_point, light_source.position, light_source.intensity})
+                append(&vertices, Vertex{closest_point, light_source.position, light_source.intensity})
 
                 append(&indices, light_source_vertex_num)
                 append(&indices, vertex_num)
@@ -188,6 +190,7 @@ create_shadow_map_from_mesh :: proc(
 Vertex :: struct {
     position: [2]f32,
     lightSource: [2]f32,
+    lightIntensity: f32,
 }
 
 ShadowMapRenderData :: struct {
@@ -195,8 +198,6 @@ ShadowMapRenderData :: struct {
     vao: u32,
     vbo: u32,
     ebo: u32,
-    vertexPosLoc: u32,
-    lightSourceLoc: u32,
     transformUniformLoc: i32,
 }
 
@@ -213,17 +214,21 @@ create_shadow_map_render_data :: proc(shader: rl.Shader, screen_rect: ut.Bounds(
     rlgl.EnableVertexBuffer(vbo)
 
     vertexPositionLoc := rl.GetShaderLocationAttrib(shader, "position")
-    lightSourceLoc := rl.GetShaderLocationAttrib(shader, "lightSource")
+    lightSourceLoc :=    rl.GetShaderLocationAttrib(shader, "lightSource")
+    lightIntensityLoc := rl.GetShaderLocationAttrib(shader, "lightIntensity")
 
     assert(vertexPositionLoc != -1, "vertex position loc is -1")
-    assert(lightSourceLoc != -1, "light source loc is -1")
+    assert(lightSourceLoc    != -1, "light source loc is -1")
+    assert(lightIntensityLoc != -1, "light intensity loc is -1")
 
     rlgl.EnableVertexAttribute(u32(vertexPositionLoc))
-    rlgl.EnableVertexAttribute(u32(lightSourceLoc))
+    rlgl.EnableVertexAttribute(u32(lightSourceLoc   ))
+    rlgl.EnableVertexAttribute(u32(lightIntensityLoc))
 
     stride := i32(size_of(Vertex))
-    rlgl.SetVertexAttribute(u32(vertexPositionLoc), 2, rlgl.FLOAT, false, stride, i32(offset_of(Vertex, position   )))
-    rlgl.SetVertexAttribute(u32(lightSourceLoc   ), 2, rlgl.FLOAT, false, stride, i32(offset_of(Vertex, lightSource)))
+    rlgl.SetVertexAttribute(u32(vertexPositionLoc), 2, rlgl.FLOAT, false, stride, i32(offset_of(Vertex, position      )))
+    rlgl.SetVertexAttribute(u32(lightSourceLoc   ), 2, rlgl.FLOAT, false, stride, i32(offset_of(Vertex, lightSource   )))
+    rlgl.SetVertexAttribute(u32(lightIntensityLoc), 1, rlgl.FLOAT, false, stride, i32(offset_of(Vertex, lightIntensity)))
 
     rlgl.EnableVertexBufferElement(ebo)
 
@@ -235,14 +240,17 @@ create_shadow_map_render_data :: proc(shader: rl.Shader, screen_rect: ut.Bounds(
     assert(transformUniformLoc != -1, "transform uniform loc is -1")
 
     return ShadowMapRenderData {
-        lightSourceLoc = u32(lightSourceLoc),
-        vertexPosLoc = u32(vertexPositionLoc),
         transformUniformLoc = i32(transformUniformLoc),
         vao = vao,
         ebo = ebo,
         vbo = vbo,
         texture = texture
     }
+}
+
+LightSource :: struct {
+    position: [2]f32,
+    intensity: f32,
 }
 
 update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D, frame_allocator: mem.Allocator) {
@@ -258,11 +266,11 @@ update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D, frame_a
         }
     }
 
-    light_sources_buf: [dynamic][2]f32 = make([dynamic][2]f32, frame_allocator)
+    light_sources_buf: [dynamic]LightSource = make([dynamic]LightSource, frame_allocator)
 
     for entities in appdata.entities[0:appdata.entities_count] {
         if .LightSource in entities.flags && .Something in entities.flags {
-            append(&light_sources_buf, entities.transform.offset)
+            append(&light_sources_buf, LightSource{entities.transform.offset, 10.0})
         }
     }
 
@@ -282,7 +290,7 @@ update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D, frame_a
             viewport^, 
             appdata.viewports[appdata.game_viewport], 
             appdata.world_mesh, 
-            light_sources_buf[:], 
+            light_sources_buf[:],
             frame_allocator,
         )
     }

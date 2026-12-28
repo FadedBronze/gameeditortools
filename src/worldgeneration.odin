@@ -423,13 +423,13 @@ random_from_position_seed_and_random_id :: proc(position: [2]i32, seed: u32, ran
     return f32(uint32_hash(seed+random_id+u32(position.x*123+position.y*-23))) / 4294967295.0
 }
 
-get_lights_on_screen :: proc(world: WorldMesh, game_viewport: WorldViewport2D, frame_allocator: mem.Allocator) -> [][2]f32 {
+get_lights_on_screen :: proc(world: WorldMesh, game_viewport: WorldViewport2D, frame_allocator: mem.Allocator) -> []LightSource {
     chunks := find_chunks_within_bounds(world, get_chunk_loading_area(game_viewport))
 
     assert(world.chunk_size.x != 0)
     assert(world.chunk_size.y != 0)
 
-    lights := make([dynamic][2]f32, frame_allocator)
+    lights := make([dynamic]LightSource, frame_allocator)
 
     for x in chunks.x..<chunks.x+chunks.width {
         for y in chunks.y..<chunks.y+chunks.height {
@@ -441,12 +441,13 @@ get_lights_on_screen :: proc(world: WorldMesh, game_viewport: WorldViewport2D, f
                 if int(random*8) == 0 {
                     rx := random_from_position_seed_and_random_id(chunk.position, world.noise.seed, 2389)
                     ry := random_from_position_seed_and_random_id(chunk.position, world.noise.seed, 382)
+                    ri := random_from_position_seed_and_random_id(chunk.position, world.noise.seed, 3832)
 
                     pos: [2]f32 = {world.chunk_size.x*(rx+f32(x)), world.chunk_size.y*(ry+f32(y))}
 
                     noise := world.noise
                     if sample_noise(&noise, pos) > world.noise.threshold {
-                        append_elem(&lights, pos)
+                        append_elem(&lights, LightSource{pos, ri*ri*ri*13})
                     }
                 }
             }

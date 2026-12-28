@@ -239,7 +239,7 @@ AppData :: struct {
 
     world_mesh: WorldMesh,
 
-    frame_lights: [][2]f32,
+    frame_lights: []LightSource,
 
     shadow_shader: rl.Shader,
 }
@@ -898,20 +898,6 @@ render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.Viewpo
         }
     }
 
-    // hitboxes
-    if .RenderHitboxes in viewport.flags {
-        for i in 0..<len(appdata.computed_simplified_collision_hitboxes) {
-            box := appdata.computed_simplified_collision_hitboxes[i]
-            box = ut.apply_matrix_to_bounds(viewport_mat, box)
-
-            rl.DrawRectangleLinesEx(
-                transmute(rl.Rectangle)ut.bounds_to_bounds(f32, box), 
-                1.0,
-                auto_cast ut.RED
-            )
-        }
-    }
-
     if .ShowGridOuterBounds in viewport.flags {
         box := ut.bounds_to_bounds(f32, appdata.grid.bounds)
         box = grid_bounds_to_worldspace_bounds(box, appdata.linegrid)
@@ -981,10 +967,24 @@ render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.Viewpo
         render_shadow_map(appdata, viewport^)
     }
     
-    render_world_mesh(appdata.world_mesh, viewport^, ut.ORANGE)
+    // hitboxes
+    if .RenderHitboxes in viewport.flags {
+        for light in appdata.frame_lights {
+            render_worldspace_point(viewport^, light.position, 10, ut.BLUE)
+        }
 
-    for light in appdata.frame_lights {
-        render_worldspace_point(viewport^, light, 10, ut.BLUE)
+        for i in 0..<len(appdata.computed_simplified_collision_hitboxes) {
+            box := appdata.computed_simplified_collision_hitboxes[i]
+            box = ut.apply_matrix_to_bounds(viewport_mat, box)
+
+            rl.DrawRectangleLinesEx(
+                transmute(rl.Rectangle)ut.bounds_to_bounds(f32, box), 
+                1.0,
+                auto_cast ut.RED
+            )
+        }
+
+        render_world_mesh(appdata.world_mesh, viewport^, ut.ORANGE)
     }
 }
 
