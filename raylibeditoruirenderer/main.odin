@@ -1106,38 +1106,23 @@ render_number_input :: proc(
 }
 
 draw_editor_immediate_from_layout :: proc(
-    data: ^RaylibEditorRendererData,
-    params: editorui.DrawEditorParams,
+    editor_ui: ^editorui.EditorUI,
+    layout_fn: editorui.LayoutFunction, 
+    game_render_fn: editorui.GameRenderFunction,
+    appdata: rawptr, 
+    dt: f32
 ) {
     mouse_position := rl.GetMousePosition()
     mouse_down := rl.IsMouseButtonDown(.LEFT)
 
-    rl.ClearBackground(auto_cast params.editor_ui.theme.background_color)
+    rl.ClearBackground(auto_cast editor_ui.theme.background_color)
     clay.SetMeasureTextFunction(measure_text, nil)
-    clay.SetCurrentContext(params.editor_ui.editor_context)
+    clay.SetCurrentContext(editor_ui.editor_context)
     clay.SetPointerState(mouse_position, mouse_down)
     clay.SetLayoutDimensions({auto_cast rl.GetScreenWidth(), auto_cast rl.GetScreenHeight()})
     clay.UpdateScrollContainers(false, rl.GetMouseWheelMoveV().yy*10, rl.GetFrameTime())
 
-    layout := params.layout_fn(params.editor_ui, params.appdata, params.dt)
+    layout := layout_fn(editor_ui, appdata, dt)
     
-    clay_raylib_render(params.editor_ui, layout, context.allocator, context.temp_allocator, params.game_render_fn, params.appdata, params.dt)
-}
-
-should_close_app :: proc(data: ^RaylibEditorRendererData, editor_ui: ^editorui.EditorUI) -> bool {
-    return rl.WindowShouldClose() || editor_ui.control_panel.state == .Close
-}
-
-RaylibEditorRendererData :: struct {}
-
-init :: proc(data: ^RaylibEditorRendererData) {
-}
-
-get_interface :: proc() -> editorui.InterfaceUIRenderer(RaylibEditorRendererData) {
-    return {
-        draw_editor = draw_editor_immediate_from_layout,
-        implementation_data = nil,
-        init = init,
-        should_close = should_close_app,
-    }
+    clay_raylib_render(editor_ui, layout, context.allocator, context.temp_allocator, game_render_fn, appdata, dt)
 }

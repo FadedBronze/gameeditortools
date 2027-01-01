@@ -280,23 +280,14 @@ app_main :: proc() {
     appdata: AppData
     init_app(&appdata, context.allocator)     
 
-    irenderer := rn.get_interface()
-    irenderer.init(irenderer.implementation_data)
-
-    for !irenderer.should_close(irenderer.implementation_data, &appdata.editor_ui) {  
+    for !rl.WindowShouldClose() {  
         tracy.FrameMarkStart("Update")
 
         dt := rl.GetFrameTime()
 
         rl.BeginDrawing()
 
-        irenderer.draw_editor(irenderer.implementation_data, editorui.DrawEditorParams{
-            editor_ui = &appdata.editor_ui,
-            layout_fn = create_layout, 
-            game_render_fn = render, 
-            appdata = &appdata, 
-            dt = dt
-        })
+        rn.draw_editor_immediate_from_layout(&appdata.editor_ui, create_layout, render, auto_cast &appdata, dt)
         
         update(&appdata, dt)
 
