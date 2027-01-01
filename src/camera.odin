@@ -26,8 +26,10 @@ WorldViewport2D :: struct {
     camera_position: la.Vector2f32 "text",
     camera_scale: la.Vector2f32 "text",
     camera_rotation: f32 "slider min(0) max(6.283)",
+    // for now left in here
     shadow_map_render_data: ShadowMapRenderData,
     load_chunks_within_distance: f32 "text",
+    render_texture: rl.RenderTexture2D,
 }
 
 drag_camera :: proc(appdata: ^AppData, index: editorui.ViewportIndex) {

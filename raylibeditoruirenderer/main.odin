@@ -14,6 +14,7 @@ import "core:strconv"
 import "core:strings"
 import "core:slice"
 import "base:runtime"
+import "core:math"
 
 FontKey :: struct {
     id: u16,
@@ -633,8 +634,17 @@ render_custom_widget :: proc(
                 vertical = true,
             }
         }) {
-            render_game(appdata, transmute(ut.Bounds(f32))render_command.boundingBox, custom_id.value.gameview_id)
-            clay.SetCurrentContext(editor_ui.editor_context)
+            rl.DrawTexturePro(
+                editor_ui.gameviews[custom_id.value.gameview_id].texture, 
+                rl.Rectangle {
+                    0, 0, render_command.boundingBox.width, -render_command.boundingBox.height
+                },
+                transmute(rl.Rectangle)render_command.boundingBox,
+                {0, 0},
+                0,
+                rl.WHITE
+            )
+            editor_ui.gameviews[custom_id.value.gameview_id].size = {render_command.boundingBox.width, render_command.boundingBox.height}
         }
     case .DropdownFloatingMenu:
         input_index: ed.InputIndex = custom_id.value.input_index
@@ -1112,17 +1122,4 @@ draw_editor_immediate_from_layout :: proc(
     appdata: rawptr, 
     dt: f32
 ) {
-    mouse_position := rl.GetMousePosition()
-    mouse_down := rl.IsMouseButtonDown(.LEFT)
-
-    rl.ClearBackground(auto_cast editor_ui.theme.background_color)
-    clay.SetMeasureTextFunction(measure_text, nil)
-    clay.SetCurrentContext(editor_ui.editor_context)
-    clay.SetPointerState(mouse_position, mouse_down)
-    clay.SetLayoutDimensions({auto_cast rl.GetScreenWidth(), auto_cast rl.GetScreenHeight()})
-    clay.UpdateScrollContainers(false, rl.GetMouseWheelMoveV().yy*10, rl.GetFrameTime())
-
-    layout := layout_fn(editor_ui, appdata, dt)
-    
-    clay_raylib_render(editor_ui, layout, context.allocator, context.temp_allocator, game_render_fn, appdata, dt)
 }

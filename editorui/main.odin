@@ -4,6 +4,7 @@ import ed   "project:editor"
 import clay "project:clay-odin"
 import ut   "project:utils"
 import      "project:editorui"
+import rl   "vendor:raylib"
 
 import "core:strings"
 import "base:runtime"
@@ -11,6 +12,7 @@ import "core:mem"
 import "core:slice"
 import "core:fmt"
 import "core:os"
+
 
 SliderRenderInfo :: struct {
     font_size: u8,
@@ -108,9 +110,6 @@ EditorUI :: struct {
     theme: EditorUITheme,
     render_infos: RenderInfos,
 
-    // for meta program
-    ui_groups: map[string]ed.InputIndex,
-
     using active: ActiveInfo,
 
     panels: map[string]ed.GroupIndex,
@@ -120,6 +119,11 @@ EditorUI :: struct {
     panel_pool: ed.PanelPool,
 
     control_panel: ControlPanel,
+
+    gameviews: [2]struct{
+        texture: rl.Texture,
+        size: [2]f32,
+    }
 }
 
 EditorState :: enum {
@@ -282,7 +286,6 @@ create_editorui :: proc(theme: ^EditorUITheme, allocator: mem.Allocator) -> Edit
     return EditorUI {
         panel_pool = ed.create_panel_pool(allocator),
         render_infos = create_render_infos(theme^),
-        ui_groups = make(map[string]ed.InputIndex, allocator),
         panels = make(map[string]ed.GroupIndex, allocator),
         active_id = custom_input_id(max(ed.InputIndex)),
         theme = theme^,

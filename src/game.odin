@@ -164,12 +164,14 @@ OnExitActions :: bit_set[enum {
     SaveAllConfigs,
 }]
 
+VIEWPORTS :: 2
+
 ViewportData :: struct {
     game_viewport: editorui.ViewportIndex "readonly text",
     fullscreen_viewport_id: editorui.ViewportIndex "readonly text",
 
     // not used for game viewport splitting just for editor vs game view for now
-    viewports: [2]WorldViewport2D,
+    viewports: [VIEWPORTS]WorldViewport2D,
 }
 
 AppData :: struct {
@@ -223,6 +225,11 @@ AppData :: struct {
     editor_settings: EditorSettings,
     using level: LevelFile,
     using viewport_data: ViewportData,
+
+    //runtime_viewport_data: [VIEWPORTS]struct {
+    //    shadow_map_render_data: ShadowMapRenderData,
+    //    render_texture: rl.RenderTexture2D,
+    //},
 
     // assets
     sprite_sheet: SpriteSheet(FirstGameSheetId),

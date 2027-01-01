@@ -8,6 +8,7 @@ import rn "project:raylibeditoruirenderer"
 import ed "project:editor"
 import tracy "project:odin-tracy"
 
+import "core:math"
 import "core:slice"
 import "core:strings"
 import "base:runtime"
@@ -298,13 +299,34 @@ app_main :: proc() {
         clay.UpdateScrollContainers(false, rl.GetMouseWheelMoveV().yy*10, rl.GetFrameTime())
 
         layout := create_layout(&appdata.editor_ui, auto_cast &appdata, dt)
-        
+     
         rn.clay_raylib_render(&appdata.editor_ui, layout, appdata.init_mem_alloc, appdata.frame_mem_alloc, render, auto_cast &appdata, dt)
         
         update(&appdata, dt)
 
-        for &viewport in &appdata.viewports {
+        for &viewport, i in &appdata.viewports {
             render_outside_clipping_rect(&appdata, &viewport)
+
+            gameview := &appdata.editor_ui.gameviews[i]
+
+            if gameview.size.x > 0 {
+                size := [2]f32{auto_cast viewport.render_texture.texture.width, auto_cast viewport.render_texture.texture.height}
+
+                if size != {math.trunc(gameview.size.x), math.trunc(gameview.size.y)} {
+                    viewport.render_texture = rl.LoadRenderTexture(auto_cast gameview.size.x, auto_cast gameview.size.y)
+                    gameview.texture = viewport.render_texture.texture
+                }
+
+                rl.BeginTextureMode(viewport.render_texture)
+
+                render(
+                    auto_cast &appdata, 
+                    {0, 0, gameview.size.x, gameview.size.y},
+                    auto_cast i,
+                )
+
+                rl.EndTextureMode()
+            }
         }
 
         rl.EndDrawing()
