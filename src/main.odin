@@ -287,7 +287,19 @@ app_main :: proc() {
 
         rl.BeginDrawing()
 
-        rn.draw_editor_immediate_from_layout(&appdata.editor_ui, create_layout, render, auto_cast &appdata, dt)
+        mouse_position := rl.GetMousePosition()
+        mouse_down := rl.IsMouseButtonDown(.LEFT)
+
+        rl.ClearBackground(auto_cast appdata.editor_ui.theme.background_color)
+        clay.SetMeasureTextFunction(rn.measure_text, nil)
+        clay.SetCurrentContext(appdata.editor_ui.editor_context)
+        clay.SetPointerState(mouse_position, mouse_down)
+        clay.SetLayoutDimensions({auto_cast rl.GetScreenWidth(), auto_cast rl.GetScreenHeight()})
+        clay.UpdateScrollContainers(false, rl.GetMouseWheelMoveV().yy*10, rl.GetFrameTime())
+
+        layout := create_layout(&appdata.editor_ui, auto_cast &appdata, dt)
+        
+        rn.clay_raylib_render(&appdata.editor_ui, layout, appdata.init_mem_alloc, appdata.frame_mem_alloc, render, auto_cast &appdata, dt)
         
         update(&appdata, dt)
 
