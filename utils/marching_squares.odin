@@ -160,9 +160,9 @@ marching_squares :: proc(
                 top := x2 * (top_right - top_left) + top_left
 
                 if cases == {.TopLeft, .BottomLeft} {
-                    add_segment(&mesh, top, bottom)
-                } else {
                     add_segment(&mesh, bottom, top)
+                } else {
+                    add_segment(&mesh, top, bottom)
                 }
             case {.TopLeft, .TopRight}, {.BottomLeft, .BottomRight}:
                 y1 := (threshold-top_right_level)/(bottom_right_level-top_right_level)

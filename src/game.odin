@@ -166,9 +166,7 @@ VIEWPORTS :: 2
 ViewportData :: struct {
     game_viewport: editorui.ViewportIndex "readonly text",
     fullscreen_viewport_id: editorui.ViewportIndex "readonly text",
-
-    // not used for game viewport splitting just for editor vs game view for now
-    viewports: [VIEWPORTS]WorldViewport2D,
+    viewport_loaded_data: [VIEWPORTS]WorldViewportLoadedData,
 }
 
 AppData :: struct {
@@ -223,10 +221,7 @@ AppData :: struct {
     using level: LevelFile,
     using viewport_data: ViewportData,
 
-    //runtime_viewport_data: [VIEWPORTS]struct {
-    //    shadow_map_render_data: ShadowMapRenderData,
-    //    render_texture: rl.RenderTexture2D,
-    //},
+    viewports: [VIEWPORTS]WorldViewport2D,
 
     // assets
     sprite_sheet: SpriteSheet(FirstGameSheetId),
@@ -1090,7 +1085,11 @@ init_app :: proc(appdata: ^AppData, allocator: mem.Allocator) {
         appdata.frame_mem_alloc, 
         appdata.init_mem_alloc
     )
-    
+
+    for &viewport, i in &appdata.viewports {
+        viewport.loaded = &appdata.viewport_loaded_data[i]
+    }
+
     load_config_file_from_disk(
         &appdata.fileviewer.configs, 
         "fileviewer_settings", 
@@ -1115,7 +1114,7 @@ init_app :: proc(appdata: ^AppData, allocator: mem.Allocator) {
     load_level_data_from_disk(appdata, appdata.control.load_level, appdata.frame_mem_alloc, appdata.init_mem_alloc)
  
     appdata.shadow_shader = rl.LoadShader("shadowshader.vert", "shadowshader.frag")
-    for &viewport in appdata.viewports {
+    for &viewport, i in appdata.viewports {
         viewport.shadow_map_render_data = create_shadow_map_render_data(appdata.shadow_shader, viewport.screen_rect)
     }                
 }
@@ -1141,7 +1140,7 @@ exit_app :: proc(appdata: ^AppData) {
         ) 
 
         save_config_data_to_disk(
-            appdata.viewport_data, 
+            appdata.viewport_data,
             "viewport_settings", 
             appdata.frame_mem_alloc, 
         ) 

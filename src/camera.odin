@@ -19,16 +19,23 @@ ViewportFlags :: bit_set[enum {
 }]
 
 WorldViewport2D :: struct {
+    using loaded: ^WorldViewportLoadedData,
+    using runtime: WorldViewportRuntimeData,
+}
+
+WorldViewportLoadedData :: struct {
     flags: ViewportFlags "dropdown",
     world_to_screenspace_scale: f32 "text", 
-    screen_rect: ut.Bounds(f32),
-    screen_rect_worldspace: ut.Bounds(f32),
     camera_position: la.Vector2f32 "text",
     camera_scale: la.Vector2f32 "text",
     camera_rotation: f32 "slider min(0) max(6.283)",
-    // for now left in here
-    shadow_map_render_data: ShadowMapRenderData,
     load_chunks_within_distance: f32 "text",
+}
+
+WorldViewportRuntimeData :: struct {
+    screen_rect: ut.Bounds(f32),
+    screen_rect_worldspace: ut.Bounds(f32),
+    shadow_map_render_data: ShadowMapRenderData,
     render_texture: rl.RenderTexture2D,
     mouse_pos: [2]f32,
     within: bool,

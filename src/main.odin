@@ -290,18 +290,6 @@ app_main :: proc() {
         rl.BeginDrawing()
 
         mouse_position := rl.GetMousePosition()
-        mouse_down := rl.IsMouseButtonDown(.LEFT)
-
-        rl.ClearBackground(auto_cast appdata.editor_ui.theme.background_color)
-        clay.SetMeasureTextFunction(rn.measure_text, nil)
-        clay.SetCurrentContext(appdata.editor_ui.editor_context)
-        clay.SetPointerState(mouse_position, mouse_down)
-        clay.SetLayoutDimensions({auto_cast rl.GetScreenWidth(), auto_cast rl.GetScreenHeight()})
-        clay.UpdateScrollContainers(false, rl.GetMouseWheelMoveV().yy*10, rl.GetFrameTime())
-
-        layout := create_layout(&appdata.editor_ui, auto_cast &appdata, dt)
-     
-        rn.clay_raylib_render(&appdata.editor_ui, layout, appdata.init_mem_alloc, appdata.frame_mem_alloc)
         
         update(&appdata, dt)
 
@@ -321,10 +309,11 @@ app_main :: proc() {
                 rl.BeginTextureMode(viewport.render_texture)
 
                 viewport_mat := get_viewport_matrix(viewport)
+
                 viewport.screen_rect = {0, 0, gameview.rect.width, gameview.rect.height}
                 viewport.screen_rect_worldspace = ut.apply_matrix_to_bounds(la.inverse(viewport_mat), viewport.screen_rect)
                 viewport.mouse_pos = {mouse_position.x - gameview.rect.x, mouse_position.y - gameview.rect.y}
-                viewport.within = ut.position_within_bounds(viewport.mouse_pos, gameview.rect)
+                viewport.within = ut.position_within_bounds(mouse_position, gameview.rect)
 
                 render(
                     auto_cast &appdata, 
@@ -334,6 +323,19 @@ app_main :: proc() {
                 rl.EndTextureMode()
             }
         }
+
+        mouse_down := rl.IsMouseButtonDown(.LEFT)
+
+        rl.ClearBackground(auto_cast appdata.editor_ui.theme.background_color)
+        clay.SetMeasureTextFunction(rn.measure_text, nil)
+        clay.SetCurrentContext(appdata.editor_ui.editor_context)
+        clay.SetPointerState(mouse_position, mouse_down)
+        clay.SetLayoutDimensions({auto_cast rl.GetScreenWidth(), auto_cast rl.GetScreenHeight()})
+        clay.UpdateScrollContainers(false, rl.GetMouseWheelMoveV().yy*10, rl.GetFrameTime())
+
+        layout := create_layout(&appdata.editor_ui, auto_cast &appdata, dt)
+     
+        rn.clay_raylib_render(&appdata.editor_ui, layout, appdata.init_mem_alloc, appdata.frame_mem_alloc)
 
         rl.EndDrawing()
 

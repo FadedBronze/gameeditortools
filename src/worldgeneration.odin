@@ -314,8 +314,14 @@ render_world_mesh :: proc(world_mesh: WorldMesh, viewport: WorldViewport2D, colo
 
                     //render_worldspace_point(viewport, a, 2, color)
                     //fmt.println("whoop", a)
-                    render_worldspace_line(viewport, b, a, 2, color)
-                    render_worldspace_line(viewport, a, b, 2, color)
+
+                    if (b-a).x > 0 {
+                        render_worldspace_line(viewport, b, a, 2, color)
+                        render_worldspace_line(viewport, a, b, 2, color)
+                    } else {
+                        render_worldspace_line(viewport, b, a, 2, ut.BLUE)
+                        render_worldspace_line(viewport, a, b, 2, ut.BLUE)
+                    }
 
                     //a_viewspace := ut.apply_matrix_to_point(viewport_mat, a+worldspace_offset)
                     //b_viewspace := ut.apply_matrix_to_point(viewport_mat, b+worldspace_offset)
