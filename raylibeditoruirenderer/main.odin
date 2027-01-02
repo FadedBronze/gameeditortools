@@ -99,9 +99,6 @@ clay_raylib_render :: proc(
     elements: clay.ClayArray(clay.RenderCommand), 
     allocator: mem.Allocator, 
     frame_allocator: mem.Allocator, 
-    render_game: editorui.GameRenderFunction,
-    appdata: rawptr,
-    dt: f32,
 ) {  
     slx := slice.from_ptr(elements.internalArray, auto_cast elements.length)
 
@@ -135,7 +132,7 @@ clay_raylib_render :: proc(
             case .Custom:
                 //fmt.println(render_command.renderData.custom.customData)
                 //TODO false
-                render_custom_widget(editor_ui, render_command, editor_ui.render_infos, allocator, frame_allocator, render_game, appdata, dt)
+                render_custom_widget(editor_ui, render_command, editor_ui.render_infos, allocator, frame_allocator)
             case .ScissorStart:
                 rl.BeginScissorMode(
                     i32(render_command.boundingBox.x),
@@ -601,9 +598,6 @@ render_custom_widget :: proc(
     render_infos: editorui.RenderInfos, 
     allocator: mem.Allocator, 
     frame_allocator: mem.Allocator, 
-    render_game: editorui.GameRenderFunction,
-    appdata: rawptr,
-    dt: f32
 ) {
     custom_id := transmute(editorui.CustomId)render_command.renderData.custom.customData
 
@@ -634,17 +628,25 @@ render_custom_widget :: proc(
                 vertical = true,
             }
         }) {
-            rl.DrawTexturePro(
-                editor_ui.gameviews[custom_id.value.gameview_id].texture, 
-                rl.Rectangle {
-                    0, 0, render_command.boundingBox.width, -render_command.boundingBox.height
-                },
-                transmute(rl.Rectangle)render_command.boundingBox,
-                {0, 0},
-                0,
-                rl.WHITE
-            )
-            editor_ui.gameviews[custom_id.value.gameview_id].size = {render_command.boundingBox.width, render_command.boundingBox.height}
+            floored := ut.Bounds(f32) {
+                math.floor(render_command.boundingBox.x),
+                math.floor(render_command.boundingBox.y),
+                math.floor(render_command.boundingBox.width),
+                math.floor(render_command.boundingBox.height)
+            }
+            if floored == editor_ui.gameviews[custom_id.value.gameview_id].rect {
+                rl.DrawTexturePro(
+                    editor_ui.gameviews[custom_id.value.gameview_id].texture, 
+                    rl.Rectangle {
+                        0, 0, floored.width, -floored.height
+                    },
+                    transmute(rl.Rectangle)floored,
+                    {0, 0},
+                    0,
+                    rl.WHITE
+                )
+            }
+            editor_ui.gameviews[custom_id.value.gameview_id].rect = floored
         }
     case .DropdownFloatingMenu:
         input_index: ed.InputIndex = custom_id.value.input_index

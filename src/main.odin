@@ -7,6 +7,7 @@ import ut "project:utils"
 import rn "project:raylibeditoruirenderer"
 import ed "project:editor"
 import tracy "project:odin-tracy"
+import la "core:math/linalg"
 
 import "core:math"
 import "core:slice"
@@ -300,7 +301,7 @@ app_main :: proc() {
 
         layout := create_layout(&appdata.editor_ui, auto_cast &appdata, dt)
      
-        rn.clay_raylib_render(&appdata.editor_ui, layout, appdata.init_mem_alloc, appdata.frame_mem_alloc, render, auto_cast &appdata, dt)
+        rn.clay_raylib_render(&appdata.editor_ui, layout, appdata.init_mem_alloc, appdata.frame_mem_alloc)
         
         update(&appdata, dt)
 
@@ -309,19 +310,24 @@ app_main :: proc() {
 
             gameview := &appdata.editor_ui.gameviews[i]
 
-            if gameview.size.x > 0 {
+            if gameview.rect.x > 0 && gameview.rect.y > 0 {
                 size := [2]f32{auto_cast viewport.render_texture.texture.width, auto_cast viewport.render_texture.texture.height}
 
-                if size != {math.trunc(gameview.size.x), math.trunc(gameview.size.y)} {
-                    viewport.render_texture = rl.LoadRenderTexture(auto_cast gameview.size.x, auto_cast gameview.size.y)
+                if size != {gameview.rect.width, gameview.rect.height} {
+                    viewport.render_texture = rl.LoadRenderTexture(auto_cast gameview.rect.width, auto_cast gameview.rect.height)
                     gameview.texture = viewport.render_texture.texture
                 }
 
                 rl.BeginTextureMode(viewport.render_texture)
 
+                viewport_mat := get_viewport_matrix(viewport)
+                viewport.screen_rect = {0, 0, gameview.rect.width, gameview.rect.height}
+                viewport.screen_rect_worldspace = ut.apply_matrix_to_bounds(la.inverse(viewport_mat), viewport.screen_rect)
+                viewport.mouse_pos = {mouse_position.x - gameview.rect.x, mouse_position.y - gameview.rect.y}
+                viewport.within = ut.position_within_bounds(viewport.mouse_pos, gameview.rect)
+
                 render(
                     auto_cast &appdata, 
-                    {0, 0, gameview.size.x, gameview.size.y},
                     auto_cast i,
                 )
 

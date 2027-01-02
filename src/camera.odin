@@ -30,14 +30,15 @@ WorldViewport2D :: struct {
     shadow_map_render_data: ShadowMapRenderData,
     load_chunks_within_distance: f32 "text",
     render_texture: rl.RenderTexture2D,
+    mouse_pos: [2]f32,
+    within: bool,
 }
 
 drag_camera :: proc(appdata: ^AppData, index: editorui.ViewportIndex) {
     viewport := &appdata.viewports[index]
 
-    mouse_pos := rl.GetMousePosition()
-    // TODO: needs to be replaced with pointer over from editor since ui may need to go over
-    within := ut.position_within_bounds(la.Vector2f32{f32(mouse_pos.x), f32(mouse_pos.y)}, viewport.screen_rect)
+    mouse_pos := viewport.mouse_pos
+    within := viewport.within
 
     if rl.IsMouseButtonPressed(.LEFT) && within {
         appdata.drag = ViewportDrag {
@@ -69,9 +70,8 @@ drag_camera :: proc(appdata: ^AppData, index: editorui.ViewportIndex) {
 zoom_camera :: proc(appdata: ^AppData, index: editorui.ViewportIndex) {
     viewport := &appdata.viewports[index]
 
-    mouse_pos := rl.GetMousePosition()
-
-    within := ut.position_within_bounds(la.Vector2f32{f32(mouse_pos.x), f32(mouse_pos.y)}, viewport.screen_rect)
+    mouse_pos := viewport.mouse_pos
+    within := viewport.within
 
     if within {
         viewport.camera_scale.x *= 1+f32(rl.GetMouseWheelMove() * appdata.delta_time * 5)

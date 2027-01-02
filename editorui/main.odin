@@ -122,7 +122,7 @@ EditorUI :: struct {
 
     gameviews: [2]struct{
         texture: rl.Texture,
-        size: [2]f32,
+        rect: ut.Bounds(f32),
     }
 }
 

@@ -1,11 +1,9 @@
 package main
 
-import "core:dynlib"
 import "core:math/rand"
 import "core:fmt"
 import "core:mem"
 import la "core:math/linalg"
-import "core:math"
 import tracy "project:odin-tracy"
 
 import "project:editorui"
@@ -13,7 +11,6 @@ import ut "project:utils"
 import clay "project:clay-odin"
 import rn "project:raylibeditoruirenderer"
 import rl "vendor:raylib"
-import rlgl "vendor:raylib/rlgl"
 
 Direction :: enum u8 {
     Up,
@@ -673,9 +670,9 @@ place_entity :: proc(appdata: ^AppData, viewport_id: editorui.ViewportIndex, all
     viewport := &appdata.viewports[viewport_id]
     tile_grid := &appdata.linegrid
     
-    mouse_pos := rl.GetMousePosition()
-    // TODO: needs to be replaced with pointer over from editor since ui may need to go over
-    within := ut.position_within_bounds(la.Vector2f32{f32(mouse_pos.x), f32(mouse_pos.y)}, viewport.screen_rect)
+    mouse_pos := viewport.mouse_pos
+    within := viewport.within
+
     world_mouse_pos := screen_to_world_space(viewport^, auto_cast mouse_pos)
     
     // snapping stuff thinggy
@@ -703,9 +700,9 @@ place_tile :: proc(appdata: ^AppData, viewport_id: editorui.ViewportIndex, alloc
     viewport := &appdata.viewports[viewport_id]
     tile_grid := &appdata.linegrid
 
-    mouse_pos := rl.GetMousePosition()
-    // TODO: needs to be replaced with pointer over from editor since ui may need to go over
-    within := ut.position_within_bounds(la.Vector2f32{f32(mouse_pos.x), f32(mouse_pos.y)}, viewport.screen_rect)
+    mouse_pos := viewport.mouse_pos
+    within := viewport.within
+
     world_mouse_pos := screen_to_world_space(viewport^, auto_cast mouse_pos)
 
     tilegrid_position := world_to_tile_pos(world_mouse_pos, appdata.linegrid)
@@ -740,7 +737,7 @@ grid_bounds_to_worldspace_bounds :: proc(bound: ut.Bounds(f32), linegrid: Rectan
 draw_raycaster_intersection_test :: proc(appdata: ^AppData, index: editorui.ViewportIndex) {
     viewport := &appdata.viewports[index]
 
-    mouse_pos := rl.GetMousePosition()
+    mouse_pos := viewport.mouse_pos
 
     viewport_mat := get_viewport_matrix(viewport^)
     inverse_viewport_mat := la.inverse(viewport_mat)
@@ -813,16 +810,13 @@ render_worldspace_line :: proc(viewport: WorldViewport2D, a: [2]f32, b: [2]f32, 
     rl.DrawLineEx(a, b, thickness, auto_cast color)
 }
 
-render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.ViewportIndex) {
-    appdata: ^AppData = cast(^AppData)appdata
-
+render :: proc(appdata: ^AppData, id: editorui.ViewportIndex) {
     viewport := &appdata.viewports[id]
-    viewport_mat :=  get_viewport_matrix(viewport^)
-    viewport.screen_rect = screen_rect
-    viewport.screen_rect_worldspace = ut.apply_matrix_to_bounds(la.inverse(viewport_mat), viewport.screen_rect)
+    viewport_mat := get_viewport_matrix(viewport^)
+    mouse_position := viewport.mouse_pos
 
-    rl.DrawRectangleRec(transmute(rl.Rectangle)screen_rect, rl.WHITE)
-    within := ut.position_within_bounds(rl.GetMousePosition(), screen_rect)
+    rl.DrawRectangleRec(transmute(rl.Rectangle)viewport.screen_rect, rl.WHITE)
+    within := ut.position_within_bounds(mouse_position, viewport.screen_rect)
 
     if rl.IsKeyDown(.LEFT_CONTROL) && rl.IsKeyDown(.LEFT_SHIFT) && rl.IsKeyPressed(.F) && within {
         if appdata.fullscreen_viewport_id == id {
@@ -841,7 +835,7 @@ render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.Viewpo
     b := appdata.grid.bounds
 
     if within {
-        appdata.world_mouse_position = ut.apply_matrix_to_point(la.inverse(mat), auto_cast rl.GetMousePosition())
+        appdata.world_mouse_position = ut.apply_matrix_to_point(la.inverse(mat), mouse_position)
     }
 
     for y in b.y..<b.height+b.y {
@@ -950,14 +944,14 @@ render :: proc(appdata: rawptr, screen_rect: ut.Bounds(f32), id: editorui.Viewpo
 
     if .ShowGameUI in viewport.flags {
         clay.SetCurrentContext(appdata.game_ui_context)
-        clay.SetLayoutDimensions({screen_rect.width, screen_rect.height})
+        clay.SetLayoutDimensions({viewport.screen_rect.width, viewport.screen_rect.height})
         clay.BeginLayout()
 
         gameui()
-        fmt.println(screen_rect)
+        fmt.println(viewport.screen_rect)
 
         elements := clay.EndLayout(appdata.delta_time)
-        clay_basic_renderer(elements, screen_rect)
+        clay_basic_renderer(elements, viewport.screen_rect)
     }    
 
     if .ShowRaycasterIntersectionTest in viewport.flags {

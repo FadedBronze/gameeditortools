@@ -254,7 +254,7 @@ LightSource :: struct {
 }
 
 update_shadow_map :: proc(appdata: ^AppData, viewport: ^WorldViewport2D, frame_allocator: mem.Allocator) {
-    mouse_pos := rl.GetMousePosition()
+    mouse_pos := viewport.mouse_pos
 
     viewport_mat := get_viewport_matrix(viewport^)
     inverse_viewport_mat := la.inverse(viewport_mat)
